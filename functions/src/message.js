@@ -40,6 +40,20 @@ function buildAlert({ description, groupName, price, targetPrice, offer }) {
 }
 
 /**
+ * O alerta do rastreamento externo. Sem loja nem data de nota: o preco foi lido
+ * agora, no proprio site, e o site e a loja.
+ */
+function buildExternalAlert({ description, groupName, price, targetPrice, siteLabel }) {
+  const parts = [`${priceUtil.format(price)} na ${siteLabel}`, `alvo ${priceUtil.format(targetPrice)}`];
+
+  return {
+    title: `Baixou: ${description || "produto rastreado"}`,
+    body: groupName ? `${parts.join(" · ")}
+Grupo ${groupName}` : parts.join(" · "),
+  };
+}
+
+/**
  * Horario de Brasilia e um deslocamento fixo desde 2019, quando o horario de
  * verao acabou no pais - entao a conversao e uma subtracao, sem depender do
  * banco de fusos do runtime, pelo mesmo motivo que a moeda e formatada a mao no
@@ -61,4 +75,4 @@ function formatDate(value) {
   return `${day}/${month}`;
 }
 
-module.exports = { buildAlert, marketName };
+module.exports = { buildAlert, buildExternalAlert, marketName };

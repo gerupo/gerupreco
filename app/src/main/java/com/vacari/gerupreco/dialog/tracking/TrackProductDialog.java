@@ -1,9 +1,11 @@
 package com.vacari.gerupreco.dialog.tracking;
 
+import android.content.Context;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
@@ -22,6 +24,9 @@ import com.vacari.gerupreco.model.firebase.TrackingGroup;
 import com.vacari.gerupreco.repository.TrackingGroupRepository;
 import com.vacari.gerupreco.repository.TrackingRepository;
 import com.vacari.gerupreco.util.Callback;
+import com.vacari.gerupreco.util.CheckInterval;
+import com.vacari.gerupreco.util.DeviceIdentity;
+import com.vacari.gerupreco.util.ExternalSite;
 import com.vacari.gerupreco.util.PriceUtil;
 import com.vacari.gerupreco.util.StringUtil;
 import com.vacari.gerupreco.util.TrackingPlan;
@@ -37,12 +42,18 @@ import java.util.List;
  * Serve tanto para o long press na lista de produtos quanto para a edicao pela
  * tela de rastreamento - as duas preenchem exatamente os mesmos campos, e
  * separar em dois dialogos duplicaria a validacao.
+ *
+ * O rastreamento por link de loja tambem passa por aqui, pelo mesmo motivo:
+ * grupo, alvo e alcance funcionam igual, e e isso que deixa um jogo da Xbox
+ * entrar no mesmo grupo de uma cerveja do mercado. Ele so acrescenta o link, a
+ * loja, o nome editavel e a frequencia de leitura.
  */
 public class TrackProductDialog {
 
     private final AppCompatActivity context;
     private final Tracking tracking;
     private final boolean isNew;
+    private final boolean external;
     private final List<TrackingGroup> groups;
     private final Callback<Tracking> onSaved;
 
@@ -54,6 +65,7 @@ public class TrackProductDialog {
         this.context = context;
         this.tracking = tracking;
         this.isNew = StringUtil.isEmpty(tracking.getId());
+        this.external = tracking.isExternal();
         this.groups = groups != null ? groups : new ArrayList<>();
         this.onSaved = onSaved;
     }
@@ -63,11 +75,37 @@ public class TrackProductDialog {
      * referenciados: a tela de rastreamento monta sem uma segunda consulta, e
      * excluir o produto do catalogo nao deixa linha orfa aqui.
      */
-    public static Tracking newFor(Item item) {
+    public static Tracking newFor(Context context, Item item) {
         Tracking tracking = new Tracking();
         tracking.setBarCode(item.getBarCode());
         tracking.setDescription(item.getDescription());
-        tracking.setScope(Tracking.SCOPE_ALL);
+        forThisDevice(context, tracking);
+        tracking.setActive(true);
+        return tracking;
+    }
+
+    /**
+     * Rastreamento novo nasce avisando so quem cadastrou - foi pedido assim.
+     * Avisar todos os aparelhos continua a um toque no seletor, mas passou a
+     * ser uma escolha, e nao o que acontece por nao mexer no campo.
+     */
+    private static void forThisDevice(Context context, Tracking tracking) {
+        tracking.setScope(Tracking.SCOPE_DEVICE);
+        tracking.setDeviceId(DeviceIdentity.id(context));
+    }
+
+    /**
+     * Rastreamento por link, ainda sem link. Nasce lido uma vez por dia ao
+     * meio-dia, o caso que motivou o recurso; a loja e so o ponto de partida do
+     * seletor, que acompanha o link colado.
+     */
+    public static Tracking newLink(Context context) {
+        Tracking tracking = new Tracking();
+        tracking.setSite(ExternalSite.values()[0].name());
+        tracking.setDescription("");
+        forThisDevice(context, tracking);
+        tracking.setIntervalHours(CheckInterval.DEFAULT_HOURS);
+        tracking.setStartHour(CheckInterval.DEFAULT_START_HOUR);
         tracking.setActive(true);
         return tracking;
     }
@@ -78,6 +116,11 @@ public class TrackProductDialog {
         TextView description = view.findViewById(R.id.track_description);
         description.setText(tracking.getDescription());
 
+        if (external) {
+            description.setVisibility(View.GONE);
+            bindExternal();
+        }
+
         // A ordem importa: bindGroups termina chamando applyGroupState, que le
         // scopeOptions e escreve nos dois campos. Chamado antes, encontraria o
         // Spinner sem adapter.
@@ -86,7 +129,8 @@ public class TrackProductDialog {
         bindGroups();
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-                .setTitle(isNew ? R.string.tracking_track : R.string.tracking_edit)
+                .setTitle(!isNew ? R.string.tracking_edit
+                        : external ? R.string.tracking_track_link : R.string.tracking_track)
                 .setCancelable(false)
                 .setView(view)
                 .setPositiveButton(R.string.save, null)
@@ -148,6 +192,148 @@ public class TrackProductDialog {
         });
 
         applyGroupState();
+    }
+
+    /**
+     * Link, loja, nome e frequencia. A loja acompanha o link colado - quem cola
+     * um link da Steam nao deveria precisar trocar o seletor -, mas continua
+     * escolhivel, e e ela que valida o link ao salvar.
+     */
+    private void bindExternal() {
+        view.findViewById(R.id.track_external).setVisibility(View.VISIBLE);
+        view.findViewById(R.id.track_schedule).setVisibility(View.VISIBLE);
+
+        Spinner site = view.findViewById(R.id.track_site);
+        site.setAdapter(spinnerAdapter(siteLabels()));
+        ExternalSite current = ExternalSite.fromKey(tracking.getSite());
+        site.setSelection(current == null ? 0 : current.ordinal());
+
+        EditText url = view.findViewById(R.id.track_url);
+        url.setText(StringUtil.or(tracking.getUrl(), ""));
+        url.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                ExternalSite detected = ExternalSite.detect(s.toString());
+                if (detected != null) {
+                    site.setSelection(detected.ordinal());
+                }
+            }
+        });
+
+        EditText name = view.findViewById(R.id.track_name);
+        name.setText(StringUtil.or(tracking.getDescription(), ""));
+
+        Spinner startHour = view.findViewById(R.id.track_start_hour);
+        startHour.setAdapter(spinnerAdapter(hourLabels()));
+        startHour.setSelection(CheckInterval.startHourOf(tracking));
+
+        Spinner interval = view.findViewById(R.id.track_interval);
+        interval.setAdapter(spinnerAdapter(intervalLabels()));
+        interval.setSelection(CheckInterval.indexOf(CheckInterval.hoursOf(tracking)));
+        interval.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View v, int position, long id) {
+                startHour.setEnabled(CheckInterval.usesStartHour(CheckInterval.HOURS[position]));
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    private ArrayAdapter<String> spinnerAdapter(List<String> labels) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(context,
+                android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
+    }
+
+    private List<String> siteLabels() {
+        List<String> labels = new ArrayList<>();
+        for (ExternalSite site : ExternalSite.values()) {
+            labels.add(context.getString(site.getLabelRes()));
+        }
+        return labels;
+    }
+
+    private List<String> intervalLabels() {
+        List<String> labels = new ArrayList<>();
+        for (int hours : CheckInterval.HOURS) {
+            if (hours == 1) {
+                labels.add(context.getString(R.string.tracking_interval_hourly));
+            } else if (hours == 24) {
+                labels.add(context.getString(R.string.tracking_interval_daily));
+            } else {
+                labels.add(context.getString(R.string.tracking_interval_every, hours));
+            }
+        }
+        return labels;
+    }
+
+    private List<String> hourLabels() {
+        List<String> labels = new ArrayList<>();
+        for (int hour = 0; hour < 24; hour++) {
+            labels.add(context.getString(R.string.tracking_hour, hour));
+        }
+        return labels;
+    }
+
+    /**
+     * Le e valida a parte do link. Roda antes de tudo no save, porque o ramo do
+     * grupo existente grava e sai cedo - e um link invalido nao pode passar por
+     * ali.
+     *
+     * Trocar o link ou a loja apaga o que o servidor tinha lido: o preco atual e
+     * o erro eram do link anterior, e sem lastCheckedAt o servidor le o novo ja
+     * na proxima hora cheia, em vez de esperar o horario escolhido.
+     */
+    private boolean readExternal() {
+        EditText urlField = view.findViewById(R.id.track_url);
+        String url = ExternalSite.extractUrl(urlField.getText().toString());
+
+        if (url.isEmpty()) {
+            Toast.makeText(context, R.string.tracking_link_required, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+
+        Spinner siteSpinner = view.findViewById(R.id.track_site);
+        ExternalSite site = ExternalSite.values()[siteSpinner.getSelectedItemPosition()];
+
+        if (!site.accepts(url)) {
+            Toast.makeText(context, context.getString(R.string.tracking_link_wrong_site,
+                    context.getString(site.getLabelRes())), Toast.LENGTH_LONG).show();
+            return false;
+        }
+
+        if (!url.equals(tracking.getUrl()) || !site.name().equals(tracking.getSite())) {
+            tracking.setCurrentPrice(null);
+            tracking.setCheckError(null);
+            tracking.setLastCheckedAt(null);
+        }
+
+        tracking.setUrl(url);
+        tracking.setSite(site.name());
+
+        // Nome vazio e permitido: o servidor preenche com o titulo do site na
+        // primeira leitura, e so preenche o que estiver vazio.
+        EditText name = view.findViewById(R.id.track_name);
+        tracking.setDescription(name.getText().toString().trim());
+
+        Spinner interval = view.findViewById(R.id.track_interval);
+        Spinner startHour = view.findViewById(R.id.track_start_hour);
+        tracking.setIntervalHours(CheckInterval.HOURS[interval.getSelectedItemPosition()]);
+        tracking.setStartHour(startHour.getSelectedItemPosition());
+
+        return true;
     }
 
     private void showSuggestions(AutoCompleteTextView input) {
@@ -288,6 +474,10 @@ public class TrackProductDialog {
     }
 
     private boolean save() {
+        if (external && !readExternal()) {
+            return false;
+        }
+
         String groupName = typedGroupName();
         TrackingGroup existing = groupByName(groupName);
 

@@ -42,7 +42,9 @@ public class TrackingRepository {
                         trackings.add(tracking);
                     }
 
-                    trackings.sort(Comparator.comparing(Tracking::getDescription,
+                    // Link de loja pode estar sem nome ate a primeira leitura.
+                    trackings.sort(Comparator.comparing(
+                            tracking -> StringUtil.or(tracking.getDescription(), ""),
                             StringUtil.textComparator()));
                     callback.callback(trackings);
                 });

@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Super GeruApp** (`com.vacari.gerupreco`) — app Android nativo, pessoal, em **Java**, com três módulos escolhidos na tela inicial:
 
 - **GeruPreço** — cadastro de produtos por código de barras e consulta do menor preço em estabelecimentos próximos, via API pública da **Nota Paraná**.
-- **Rastreamento** — lista de produtos vigiados com preço-alvo, que notifica os aparelhos quando o preço cai. Ver *Rastreamento de preços*.
+- **Rastreamento** — lista de produtos vigiados com preço-alvo, que notifica os aparelhos quando o preço cai. Vale para produtos da Nota Paraná e para links de loja (Xbox Store, Steam). Ver *Rastreamento de preços*.
 - **GeruRegra** — calculadora de regra de três com múltiplas linhas.
 
 A interface é toda em **português**. Comentários e nomes de código também seguem o português em boa parte.
@@ -100,6 +100,7 @@ Existiu um esqueleto de preço-alvo em SQLite (`Notification`, `NotificationRepo
 `MainActivity` → `LowestPriceProduct` (lista de produtos) → `LowestPriceActivity` (preços de um produto).
 `MainActivity` → `TrackingActivity` (rastreamento de preços).
 Notificação de alerta → `MainActivity` (gate de versão) → `LowestPriceActivity` do produto avisado. Ver *Detalhes de UI que custaram decisão*.
+Notificação de alerta de link → `MainActivity` (gate de versão) → página do produto no navegador. Ver *Rastreamento por link de loja*.
 `MainActivity` → `SimpleProportionActivity` (regra de três).
 `LowestPriceProduct` → `CartActivity` (carrinho) → `CartCompareActivity` (comparador, duas abas).
 
@@ -264,7 +265,7 @@ Pelo mesmo motivo os cards em `activity_main.xml` não declaram `android:clickab
 
 Lista de produtos vigiados com preço-alvo. Quando o preço cai até o alvo, os aparelhos são notificados por push.
 
-**A parte que roda no aparelho é só o cadastro.** Quem consulta a Nota Paraná, compara com o alvo e dispara a notificação é uma rotina agendada fora do app, às **09:00, 12:00, 15:00 e 18:00**. Por isso não há nenhuma consulta de preço na `TrackingActivity`: o que a tela mostra é exatamente o que a rotina vai usar na próxima rodada.
+**A parte que roda no aparelho é só o cadastro.** Quem consulta a Nota Paraná, compara com o alvo e dispara a notificação é uma rotina agendada fora do app. Ela acorda **de hora em hora**: a Nota Paraná só entra às **09:00, 12:00, 15:00 e 18:00**, e os links de loja entram no horário que cada um pede. Por isso não há nenhuma consulta de preço na `TrackingActivity`: o que a tela mostra é exatamente o que a rotina vai usar na próxima rodada.
 
 A rotina vive em **[`functions/`](functions/README.md)**, em Node — o único JavaScript do repositório.
 
@@ -273,6 +274,8 @@ A rotina vive em **[`functions/`](functions/README.md)**, em Node — o único J
 ```
 tracking/{id}         barCode, description, targetPrice, groupId, scope,
                       deviceId, active, lastNotifiedPrice, lastNotifiedAt, lastCheckedAt
+                      + no link de loja: site, url, intervalHours, startHour,
+                        currentPrice, checkError
 trackingGroup/{id}    name, targetPrice, scope, deviceId, active
 device/{ANDROID_ID}   name, fcmToken, lastSeen
 ```
@@ -320,6 +323,31 @@ Antes existia um FAB no rodapé que criava o grupo vazio. Ele pedia que o usuár
 - **A sugestão abre em dois gatilhos — clique e foco** (`setOnClickListener` + `setOnFocusChangeListener` com `post`). O primeiro toque num campo sem foco só pede o foco: o clique não chega, e a lista não abria justamente na primeira vez, que é quando o usuário mais precisa ver o que já existe. O `post` é necessário porque no instante do foco a janela do popup ainda não tem onde se ancorar.
 - **`TrackingGroupDialog` só edita, nunca cria.** Sem o FAB, nenhum grupo sem id chega nele — por isso o título é fixo, o botão de remover está sempre presente e a gravação é sempre `update`. Manter os ramos de "novo" faria um leitor supor que ainda se cria grupo por ali.
 
+### Rastreamento por link de loja
+
+O usuário toca no **+** da `TrackingActivity`, cola o link de um produto e escolhe a loja, o alvo, o alcance e de quanto em quanto tempo ler. É o único rastreamento que nasce nessa tela, e o FAB **não** é o antigo botão de criar grupo: o produto da Nota Paraná nasce na lista do GeruPreço, e grupo nasce pelo nome.
+
+**Mora na mesma coleção `tracking`, separado pelo campo `site`.** Sem `site` é produto da Nota Paraná; com ele, link de loja. A escolha é o que deixa um **grupo misturar** uma cerveja do mercado e um jogo da Xbox sob o mesmo alvo: `TrackingPlan`, `rearmGroup`, `releaseFromGroup` e o `resolvePlan` do servidor valem para os dois sem mudar nada. O mesmo `TrackProductDialog` cuida dos dois, pelo motivo que ele já registra: grupo, alvo e alcance têm uma validação só. Fora de grupo, os links vão para um bloco próprio, **Sites**.
+
+| site | de onde sai o preço |
+| --- | --- |
+| `XBOX` | `window.__PRELOADED_STATE__` embutido no HTML, em `productSummaries[<id>].specificPrices.purchaseable` — o menor `listPrice`, que **inclui o desconto de assinante do Game Pass** (pedido assim). A página traz dezenas de produtos; o primeiro preço do HTML quase nunca é o do link, por isso a busca é pelo id. A URL consultada é montada pelo id, em `pt-BR`: um link colado em `en-US` voltaria em dólar. |
+| `STEAM` | API pública `appdetails` com `cc=br` e `filters=basic,price_overview`. O preço vem em centavos e já com a promoção. Jogo gratuito vale zero. |
+
+- **Os nomes `XBOX`/`STEAM` e os padrões de link são contrato** entre `ExternalSite.java` e `functions/src/sites/`. O app usa o padrão para recusar, no cadastro, um link que o servidor não leria. Os dois lados têm os mesmos casos de teste.
+- **Os padrões começam no esquema e no domínio, e isso é segurança.** O link volta no alerta e é aberto pelo toque, e as regras do Firestore são públicas: sem a âncora, um `intent://…` terminado em `/games/store/x/<id>` passaria por link da Xbox. O app só abre link que `ExternalSite.detect` reconhece, tanto no toque do alerta quanto no "Abrir no site".
+- **Amazon e Mercado Livre ficaram de fora de propósito.** Medido em 20/10/2026: a Amazon responde à consulta automatizada com a página "Continuar comprando" e um comentário apontando para a Product Advertising API; o Mercado Livre devolve a página de "tráfego suspeito", e a API dele pede token (401). Contornar com navegador automatizado disfarçado é burlar o antiabuso, pelo mesmo raciocínio da Nota Paraná com IP de datacenter. Entram quando houver credencial de API.
+- **Intervalo em horas, só divisores de 24**, mais uma hora de início. O seletor oferece **1, 3, 12 e 24** (`CheckInterval.HOURS`), enxugado a pedido; o servidor aceita também 2, 4, 6 e 8 (`schedule.INTERVALS`), para uma opção voltar mexendo só no app. "6 h a partir das 12" lê às 0, 6, 12 e 18, e a conta é em módulo, não "passou o intervalo desde a última leitura": a hora escolhida é a hora em que ele de fato roda, e um servidor parado não empurra a agenda. Valor fora da lista vale uma vez por dia, ao meio-dia.
+- **Quem nunca foi lido entra na próxima hora cheia**, seja qual for o horário escolhido. Sem isso, um link cadastrado às 13h com leitura ao meio-dia ficaria 23 horas sem preço na tela, e um link que o servidor não lê só seria descoberto no dia seguinte. Trocar o link ou a loja no diálogo zera a leitura pelo mesmo motivo. Leitura que **falhou** conta como lida; senão um link quebrado seria consultado toda hora.
+- **A falha é gravada (`checkError`) e aparece no card em cor de erro**, no lugar do preço. Diferente da Nota Paraná, onde falha não deixa rastro: aqui é o único jeito de dizer que a página mudou de formato. O preço e o estado do aviso não mudam na falha — erro de leitura não é alta de preço.
+- **O nome é opcional.** Vazio, o servidor preenche com o título do site na primeira leitura, e só preenche o que estiver vazio. Até lá o card mostra "Produto da <loja>" — o link inteiro chegou a ser usado ali e ocupava cinco linhas.
+- **O card do link tem layout próprio** (`tracking_link_listview.xml`, `TYPE_LINK` no adapter): capa à esquerda, nome com a linha inteira e o alvo descendo para a linha do alcance. Foi comparado no aparelho contra o card de produto com capa: com o alvo ao lado do nome, "Warhammer 40,000: Space Marine 2" quebrava em quatro linhas e o card tinha 655 px; com o alvo embaixo, duas linhas e 551 px. A quebra de "TODOS OS APARELHOS" em duas linhas, ao lado do alvo, foi vista e aceita assim. O card de produto do mercado continua no layout antigo — não tem capa, e o nome tem largura de sobra.
+- **A capa é 2:3 nas duas lojas** (`imageUrl`, escrito pelo servidor só quando muda). Xbox: o `poster`, reduzido pela própria URL (`?w=120&h=180`, 7,5 KB contra 600 KB do original). Steam: `library_600x900.jpg`, que **não vem na API** — é convenção do CDN, então o servidor confere com `HEAD` e cai no `header_image` (largo) quando falta. Uma proporção por loja deixaria a coluna de capas irregular.
+- **Glide entrou por causa da capa.** Lista rolando com imagem da rede pede cache e cancelamento na reciclagem da linha; o `clear` no bind é o que impede a capa de um jogo terminar de carregar no card de outro.
+- **O lembrete diário do link usa corte de 23 h 30, não 23 h** (`EXTERNAL_REMINDER_AFTER_MS`). Com leitura de hora em hora, o corte de 23 h faria o lembrete adiantar uma hora por dia: avisado ao meio-dia, a leitura das 11h seguintes já passaria do corte. Como todo intervalo divide 24, há sempre uma leitura exatamente 24 h depois, e o corte cabe entre ela e a anterior.
+- **O alerta de link manda `url` no `data`, no lugar do `barCode`** (`TrackingNotifier.EXTRA_URL` = `"url"`, contrato com o `notify.js`). O servidor manda os dois campos em toda mensagem, com o que não se aplica vazio. O toque passa pelo gate de versão e abre a página no navegador.
+- **Loja desconhecida não abre o diálogo de edição** (`TrackingActivity.editTracking`). Um cadastro feito por uma versão mais nova regravaria o documento sem os campos que esta não conhece, porque a gravação é `set` do POJO inteiro.
+
 ### Quando o aviso sai
 
 Com o menor preço da janela no alvo ou abaixo dele, o aviso sai se **uma** destas três valer:
@@ -351,6 +379,7 @@ O app **não tem autenticação**, então "notificar um usuário específico" s�
 - `GERAL` → o servidor publica no tópico **`geral`**, e todo aparelho se inscreve nele na abertura. **Esse nome é contrato com o servidor**; mudar de um lado só deixa o alerta sem ninguém escutando.
 - `PARTICULAR` → o servidor manda para o `fcmToken` do `device` correspondente.
 - **Escopo desconhecido ou ausente conta como geral.** Alerta que chega a todo mundo incomoda; alerta que não chega a ninguém passa despercebido.
+- **Rastreamento novo nasce `PARTICULAR`, para este aparelho** (`TrackProductDialog.forThisDevice`), a pedido. É só o valor inicial do seletor — escolher "Todos os aparelhos" segue a um toque. Não confundir com a regra acima, que é sobre o que fazer com um valor gravado que ninguém reconhece.
 
 #### O seletor tem duas opções, e só pode ter duas
 

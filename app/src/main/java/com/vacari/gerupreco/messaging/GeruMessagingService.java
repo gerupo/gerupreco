@@ -37,7 +37,8 @@ public class GeruMessagingService extends FirebaseMessagingService {
             return;
         }
 
-        TrackingNotifier.show(this, title, body, data.get("barCode"));
+        TrackingNotifier.show(this, title, body,
+                data.get(TrackingNotifier.EXTRA_BAR_CODE), data.get(TrackingNotifier.EXTRA_URL));
     }
 
     /**

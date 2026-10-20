@@ -28,3 +28,16 @@ test("loja sem nome de fantasia cai na razao social", () => {
 
   assert.match(alert.body, /IRMAOS MUFFATO/);
 });
+
+test("alerta de site diz a loja, sem data de nota", () => {
+  const alert = message.buildExternalAlert({
+    description: "A Plague Tale: Requiem",
+    groupName: "Jogos",
+    price: 49.9,
+    targetPrice: 50,
+    siteLabel: "Xbox Store",
+  });
+
+  assert.strictEqual(alert.title, "Baixou: A Plague Tale: Requiem");
+  assert.match(alert.body, /^R\$ 49,90 na Xbox Store · alvo R\$ 50,00\nGrupo Jogos$/);
+});

@@ -59,6 +59,23 @@ const state = {
 let db;
 let messaging;
 
+/**
+ * O que uma rodada consulta depende de quem a disparou.
+ *
+ * A agendada sai toda hora, mas so os quatro horarios da Nota Parana a
+ * consultam, e dos links de loja so entram os que vencem naquela hora. A manual
+ * e a da subida leem tudo: quem dispara na mao quer ver o estado de agora, e
+ * esperar o horario do produto seria o mesmo que nao ter disparado.
+ */
+function scopeOf(reason) {
+  if (reason !== "agendada") {
+    return { notaParanaRound: true, allExternal: true };
+  }
+
+  const slot = schedule.slotOf(Date.now());
+  return { notaParanaRound: schedule.isNotaParanaSlot(slot), allExternal: false };
+}
+
 async function runOnce(reason) {
   if (state.running) {
     logger.warn(`Rodada ja em andamento; ${reason} ignorado.`);
@@ -68,8 +85,11 @@ async function runOnce(reason) {
   state.running = true;
 
   try {
-    logger.info(`Rodada iniciada (${reason}).`);
-    const summary = await run({ db, messaging, logger });
+    const scope = scopeOf(reason);
+    logger.info(
+      `Rodada iniciada (${reason}${scope.notaParanaRound ? ", com Nota Parana" : ", so links de loja"}).`
+    );
+    const summary = await run({ db, messaging, logger, ...scope });
 
     state.lastRunAt = new Date().toISOString();
     state.lastSummary = summary;
@@ -134,7 +154,11 @@ const server = http.createServer((request, response) => {
   const url = new URL(request.url, `http://localhost:${PORT}`);
 
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-    json(response, 200, { ...state, horarios: schedule.HOURS, agora: new Date().toISOString() });
+    json(response, 200, {
+      ...state,
+      horarios: { notaParana: schedule.HOURS, links: "de hora em hora, conforme cada produto" },
+      agora: new Date().toISOString(),
+    });
     return;
   }
 

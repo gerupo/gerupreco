@@ -103,6 +103,19 @@ function lowestRecentOffer(offers, now) {
 const REMINDER_AFTER_MS = 23 * 60 * 60 * 1000;
 
 /**
+ * O mesmo lembrete, para o rastreamento externo, que pode ser lido de hora em
+ * hora.
+ *
+ * Com o corte de 23 horas, um produto lido toda hora repetiria o aviso uma hora
+ * mais cedo a cada dia: avisado ao meio-dia, a leitura das 11h do dia seguinte
+ * ja passaria do corte. O corte precisa ficar entre a penultima leitura (23h) e
+ * a do mesmo horario no dia seguinte (24h), e meia hora antes das 24 cabe ali
+ * para qualquer intervalo da lista - todos dividem 24, entao sempre ha uma
+ * leitura exatamente 24 horas depois.
+ */
+const EXTERNAL_REMINDER_AFTER_MS = 23.5 * 60 * 60 * 1000;
+
+/**
  * A regra inteira de quando o aviso sai.
  *
  * lastNotifiedPrice nulo significa armado. O aviso sai quando o menor preco
@@ -125,7 +138,7 @@ const REMINDER_AFTER_MS = 23 * 60 * 60 * 1000;
  * Rodada sem oferta na janela nao mexe no estado: silencio nao e alta de preco,
  * e rearmar ali faria o mesmo aviso voltar assim que a proxima nota aparecesse.
  */
-function decide(plan, tracking, lowest, now = Date.now()) {
+function decide(plan, tracking, lowest, now = Date.now(), reminderAfterMs = REMINDER_AFTER_MS) {
   const target = priceUtil.cents(plan.targetPrice);
 
   if (target === null || !plan.active) {
@@ -156,7 +169,7 @@ function decide(plan, tracking, lowest, now = Date.now()) {
     ? Infinity
     : now - tracking.lastNotifiedAt;
 
-  if (since >= REMINDER_AFTER_MS) {
+  if (since >= reminderAfterMs) {
     return { notify: true, changed: true, lastNotifiedPrice: lowest.price };
   }
 
@@ -164,6 +177,7 @@ function decide(plan, tracking, lowest, now = Date.now()) {
 }
 
 module.exports = {
+  EXTERNAL_REMINDER_AFTER_MS,
   REMINDER_AFTER_MS,
   SCOPE_ALL,
   SCOPE_DEVICE,

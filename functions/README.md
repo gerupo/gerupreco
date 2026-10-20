@@ -1,9 +1,16 @@
 # Rotina de alertas de preço
 
 A parte do módulo **Rastreamento** que roda fora do aparelho. O app só faz o
-cadastro: quem consulta a Nota Paraná, compara com o alvo e dispara a
-notificação é esta rotina, às **09:00, 12:00, 15:00 e 18:00** (horário de
-Brasília).
+cadastro: quem consulta preço, compara com o alvo e dispara a notificação é
+esta rotina. Ela acorda **de hora em hora** (horário de Brasília):
+
+- a **Nota Paraná** só entra às **09:00, 12:00, 15:00 e 18:00**. Os dados dela
+  atrasam um dia, e consultar mais vezes só gastaria a paciência do IP;
+- os **links de loja** (Xbox Store, Steam) entram no horário que cada um pede
+  (`intervalHours` a partir de `startHour`), e o que nunca foi lido entra na
+  próxima hora cheia.
+
+Rodada manual (`POST /run`, `run-once.js` sem opção) lê tudo.
 
 > **Por que num servidor doméstico, e não na nuvem.** Isto começou como Cloud
 > Function. Medido em 30/08/2026: a Nota Paraná devolveu **100% de registros
@@ -29,6 +36,8 @@ functions/
   src/priceUtil.js      "4.50" é 4,50
   src/message.js        o texto do alerta
   src/notify.js         o formato da mensagem FCM
+  src/sites/            leitura dos links de loja: xbox.js (estado embutido na
+                        pagina), steam.js (API appdetails), index.js (registro)
 
   src/schedule.js       quando sai a próxima rodada
 
@@ -97,10 +106,15 @@ Quem repete é o cron do sistema, não um laço dentro do Node: o cron sobrevive
 reinício da máquina e a processo morto.
 
 ```cron
-0 9,12,15,18 * * * cd /home/SEU_USUARIO/gerupreco/functions &&   GOOGLE_APPLICATION_CREDENTIALS=/home/SEU_USUARIO/.config/gerupreco/service-account.json   /usr/bin/node run-once.js >> /var/log/gerupreco.log 2>&1
+0 * * * * cd /home/SEU_USUARIO/gerupreco/functions &&   GOOGLE_APPLICATION_CREDENTIALS=/home/SEU_USUARIO/.config/gerupreco/service-account.json   /usr/bin/node run-once.js --scheduled >> /var/log/gerupreco.log 2>&1
 ```
 
-Com systemd, um `.timer` com `OnCalendar=09,12,15,18:00` e um `.service`
+O `--scheduled` é o que faz a chamada de hora em hora consultar só o que a
+hora pede. **Sem ele, cada chamada lê tudo**, inclusive a Nota Paraná, 24 vezes
+por dia. O padrão sem opção é o da rodada avulsa, porque é o que se espera de
+um `docker exec ... run-once.js`.
+
+Com systemd, um `.timer` com `OnCalendar=hourly` e um `.service`
 `Type=oneshot` fazem o mesmo, com a vantagem de o log ir para o journal.
 
 ### 5. Códigos de saída do `run-once.js`
@@ -163,7 +177,7 @@ sair da máquina.
 Ele **não** roda `run-once.js`. Um container que executa e termina, com
 `--restart=unless-stopped`, reinicia em laço fechado, e cada volta é uma consulta
 a mais na Nota Paraná. Então o `server.js` fica de pé e se agenda por dentro,
-nos mesmos 09/12/15/18 — dentro do container não há cron.
+de hora em hora — dentro do container não há cron.
 
 #### A porta 3456
 
@@ -216,7 +230,7 @@ janela estreita, mas real.
 
 ```powershell
 npm --prefix functions install
-npm test                        # 39 testes, sem rede e sem Firestore
+npm test                        # sem rede e sem Firestore
 npm --prefix functions run once:dry    # rodada simulada, precisa da credencial
 ```
 
@@ -255,6 +269,13 @@ ninguém escutando, sem erro nenhum aparecer:
 | tópico dos alertas gerais | `notify.TOPIC_ALL` = `geral` | `TrackingRegistration.TOPIC_ALL` |
 | canal de notificação | `notify.CHANNEL_ID` = `price_alerts` | `strings.xml`, `tracking_channel_id` |
 | escopo particular | `trackingRules.SCOPE_DEVICE` = `PARTICULAR` | `Tracking.SCOPE_DEVICE` |
+| lojas | chaves de `sites/index.js` (`XBOX`, `STEAM`) e os padrões de link | `ExternalSite.java` |
+| intervalos de leitura | `schedule.INTERVALS` | `CheckInterval.HOURS` |
+| link no alerta | campo `url` do `data` | `TrackingNotifier.EXTRA_URL` |
+
+Os padrões de link começam no esquema e no domínio de propósito: o link volta
+no alerta e é aberto pelo toque, e o cadastro é público. Sem a âncora, um
+`intent://…` no formato da loja seria lido, notificado e aberto.
 
 A mensagem carrega título e texto **em `notification` e em `data`**: com o app
 em segundo plano quem desenha a notificação é o sistema, a partir do

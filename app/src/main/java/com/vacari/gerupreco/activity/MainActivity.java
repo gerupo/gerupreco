@@ -2,7 +2,9 @@ package com.vacari.gerupreco.activity;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
@@ -21,6 +23,7 @@ import com.vacari.gerupreco.dialog.ChangelogDialog;
 import com.vacari.gerupreco.messaging.TrackingNotifier;
 import com.vacari.gerupreco.messaging.TrackingRegistration;
 import com.vacari.gerupreco.update.UpdateJob;
+import com.vacari.gerupreco.util.ExternalSite;
 import com.vacari.gerupreco.util.StringUtil;
 
 public class MainActivity extends AppCompatActivity {
@@ -40,6 +43,12 @@ public class MainActivity extends AppCompatActivity {
      * validada para abrir a tela de precos dele.
      */
     private String pendingBarCode;
+
+    /**
+     * Link do alerta de rastreamento externo, esperando o mesmo gate de versao
+     * para abrir no navegador.
+     */
+    private String pendingUrl;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
         // mesmo intent de novo, e reabriria os precos de um alerta ja visto.
         if (savedInstanceState == null) {
             pendingBarCode = alertBarCode(getIntent());
+            pendingUrl = alertExtra(getIntent(), TrackingNotifier.EXTRA_URL);
         }
 
         UpdateJob.initJobUpdate(this);
@@ -78,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
         setIntent(intent);
 
         pendingBarCode = alertBarCode(intent);
+        pendingUrl = alertExtra(intent, TrackingNotifier.EXTRA_URL);
         if (trackingReady) {
             openPendingPrices();
         }
@@ -92,8 +103,16 @@ public class MainActivity extends AppCompatActivity {
      * que aponta para ca com a mesma chave.
      */
     private static String alertBarCode(Intent intent) {
-        String barCode = intent == null ? null : intent.getStringExtra(TrackingNotifier.EXTRA_BAR_CODE);
-        return StringUtil.isEmpty(barCode) ? null : barCode;
+        return alertExtra(intent, TrackingNotifier.EXTRA_BAR_CODE);
+    }
+
+    /**
+     * O servidor manda os dois campos em toda mensagem, com o que nao se aplica
+     * vazio - o alerta de link chega com barCode "". Vazio conta como ausente.
+     */
+    private static String alertExtra(Intent intent, String key) {
+        String value = intent == null ? null : intent.getStringExtra(key);
+        return StringUtil.isEmpty(value) ? null : value;
     }
 
     /**
@@ -102,6 +121,11 @@ public class MainActivity extends AppCompatActivity {
      * notificacao abriria o app por uma porta lateral.
      */
     private void openPendingPrices() {
+        if (pendingUrl != null) {
+            openPendingUrl();
+            return;
+        }
+
         if (pendingBarCode == null) {
             return;
         }
@@ -110,6 +134,30 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("BARCODE", pendingBarCode);
         pendingBarCode = null;
         startActivity(intent);
+    }
+
+    /**
+     * O alerta de link abre a pagina do produto na loja: e la que se compra, e o
+     * app nao tem tela de precos para um jogo da Xbox.
+     *
+     * So abre link de loja conhecida. O link vem do cadastro, e as regras do
+     * Firestore sao publicas: sem esta guarda, quem gravasse ali um
+     * "intent://..." teria o toque na notificacao abrindo o que quisesse.
+     */
+    private void openPendingUrl() {
+        String url = pendingUrl;
+        pendingUrl = null;
+
+        if (ExternalSite.detect(url) == null) {
+            return;
+        }
+
+        try {
+            Uri uri = Uri.parse(url);
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.tracking_open_site_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     public void configureActions() {

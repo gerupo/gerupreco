@@ -23,8 +23,16 @@ const fs = require("node:fs");
 const admin = require("firebase-admin");
 
 const { run } = require("./src/run");
+const schedule = require("./src/schedule");
 
 const DRY_RUN = process.argv.includes("--dry-run");
+
+/**
+ * Sem a opcao, a rodada le tudo - e o uso avulso, um "docker exec" para ver o
+ * estado de agora. Com ela, consulta so o que a hora pede, como o server.js
+ * faz: e o modo para o cron, que passa a chamar de hora em hora.
+ */
+const SCHEDULED = process.argv.includes("--scheduled");
 
 /**
  * O log do container mostra so a saida do processo 1. Uma rodada forcada por
@@ -151,10 +159,14 @@ async function main() {
     logger.info("Simulacao: le o Firestore, nao grava nada e nao envia push.");
   }
 
+  const slot = schedule.slotOf(Date.now());
+
   const summary = await run({
     db: DRY_RUN ? readOnly(db) : db,
     messaging: DRY_RUN ? silentMessaging() : admin.messaging(),
     logger,
+    notaParanaRound: SCHEDULED ? schedule.isNotaParanaSlot(slot) : true,
+    allExternal: !SCHEDULED,
   });
 
   // Resposta inteira forjada e o retrato de um IP marcado como raspagem, e

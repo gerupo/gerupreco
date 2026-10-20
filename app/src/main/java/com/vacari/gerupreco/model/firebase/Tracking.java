@@ -54,12 +54,46 @@ public class Tracking {
     private Long lastCheckedAt;
 
     /**
+     * Loja do rastreamento externo (ExternalSite), ou nulo para produto da Nota
+     * Parana. E o campo que separa as duas partes da rodada no servidor, e o
+     * nome e contrato com functions/src/sites.
+     */
+    private String site;
+
+    /** O link colado pelo usuario, quando o rastreamento e externo. */
+    private String url;
+
+    /** De quantas em quantas horas o servidor le o link (CheckInterval). */
+    private Integer intervalHours;
+
+    /** A hora, 0 a 23, de onde o intervalo comeca a contar. */
+    private Integer startHour;
+
+    /** Ultimo preco lido no site. Escrito so pelo servidor. */
+    private Double currentPrice;
+
+    /** A capa do produto no site, em retrato. Escrito so pelo servidor. */
+    private String imageUrl;
+
+    /**
+     * Por que a ultima leitura do link falhou, ou nulo se deu certo. Escrito so
+     * pelo servidor, e e o que deixa a tela dizer que o link quebrou em vez de
+     * seguir mostrando um preco velho.
+     */
+    private String checkError;
+
+    /**
      * Escopo desconhecido ou ausente conta como geral: alerta que chega a todo
      * mundo incomoda, alerta que nao chega a ninguem passa despercebido.
      */
     @JsonIgnore
     public boolean isForAllDevices() {
         return !SCOPE_DEVICE.equals(scope);
+    }
+
+    @JsonIgnore
+    public boolean isExternal() {
+        return site != null && !site.trim().isEmpty();
     }
 
     @JsonIgnore

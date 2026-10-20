@@ -30,6 +30,13 @@ public class TrackingNotifier {
      */
     public static final String EXTRA_BAR_CODE = "barCode";
 
+    /**
+     * Chave do link no alerta do rastreamento externo, no lugar do codigo de
+     * barras. Mesmo contrato do EXTRA_BAR_CODE: e o nome do campo no bloco data
+     * da mensagem (functions/src/notify.js).
+     */
+    public static final String EXTRA_URL = "url";
+
     private TrackingNotifier() {
     }
 
@@ -57,7 +64,7 @@ public class TrackingNotifier {
         }
     }
 
-    public static void show(Context context, String title, String body, String barCode) {
+    public static void show(Context context, String title, String body, String barCode, String url) {
         ensureChannel(context);
 
         // Abre pela MainActivity, e nao direto na tela de precos, para o toque
@@ -68,11 +75,17 @@ public class TrackingNotifier {
         if (!StringUtil.isEmpty(barCode)) {
             intent.putExtra(EXTRA_BAR_CODE, barCode);
         }
+        if (!StringUtil.isEmpty(url)) {
+            intent.putExtra(EXTRA_URL, url);
+        }
+
+        // O alerta de link nao tem codigo de barras; a identidade dele e o link.
+        String key = StringUtil.isEmpty(barCode) ? url : barCode;
 
         // O request code e por produto: com um so, o FLAG_UPDATE_CURRENT faria
         // o alerta mais novo reescrever o extra do anterior ainda na bandeja, e
         // tocar no aviso do leite abriria os precos da cerveja.
-        PendingIntent pendingIntent = PendingIntent.getActivity(context, notificationId(barCode), intent,
+        PendingIntent pendingIntent = PendingIntent.getActivity(context, notificationId(key), intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId(context))
@@ -87,7 +100,7 @@ public class TrackingNotifier {
 
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager != null) {
-            manager.notify(notificationId(barCode), builder.build());
+            manager.notify(notificationId(key), builder.build());
         }
     }
 
@@ -96,7 +109,7 @@ public class TrackingNotifier {
      * aparecer como dois avisos, e um novo aviso do mesmo produto substitui o
      * anterior em vez de empilhar preco velho.
      */
-    private static int notificationId(String barCode) {
-        return StringUtil.isEmpty(barCode) ? 1 : barCode.hashCode();
+    private static int notificationId(String key) {
+        return StringUtil.isEmpty(key) ? 1 : key.hashCode();
     }
 }

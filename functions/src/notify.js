@@ -30,12 +30,16 @@ const TOPIC_ALL = "geral";
  * (TrackingNotifier.EXTRA_BAR_CODE): com o app fechado o sistema repassa esse
  * bloco como extras do intent, e e por ele que o toque no alerta abre a tela de
  * precos do produto. Renomear aqui faz o toque cair na home.
+ *
+ * O url segue o mesmo contrato (TrackingNotifier.EXTRA_URL), e e o que o
+ * rastreamento externo manda no lugar do barCode: o toque abre o produto no
+ * proprio site.
  */
-function buildMessage(target, { title, body, barCode }) {
+function buildMessage(target, { title, body, barCode, url }) {
   return {
     ...target,
     notification: { title, body },
-    data: { title, body, barCode: barCode || "" },
+    data: { title, body, barCode: barCode || "", url: url || "" },
     android: {
       priority: "high",
       notification: { channelId: CHANNEL_ID },

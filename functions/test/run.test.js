@@ -326,3 +326,181 @@ test("produto de grupo usa o alvo do grupo e cita o grupo no alerta", async () =
   assert.strictEqual(messaging.sent.length, 1);
   assert.match(messaging.sent[0].notification.body, /Grupo Cervejas/);
 });
+
+/** Um jogo da Xbox, lido ao meio-dia de Brasilia, ja lido antes. */
+function trackedGame(extra = {}) {
+  return {
+    g1: {
+      site: "XBOX",
+      url: "https://www.xbox.com/pt-BR/games/store/a-plague-tale-requiem/9nd0jvb184xl",
+      description: "A Plague Tale: Requiem",
+      targetPrice: 50,
+      intervalHours: 24,
+      startHour: 12,
+      active: true,
+      lastCheckedAt: NOW - 24 * 3600 * 1000,
+      lastNotifiedPrice: null,
+      ...extra,
+    },
+  };
+}
+
+/** 12:00 em Brasilia, a hora do trackedGame. NOW e 09:00. */
+const NOON = Date.parse("2026-08-30T15:00:00.000Z");
+
+test("link de loja no alvo vira alerta com o link, e grava o preco lido", async () => {
+  const db = fakeDb({ tracking: trackedGame() });
+  const messaging = fakeMessaging();
+  const reads = [];
+
+  const summary = await run({
+    db,
+    messaging,
+    logger: fakeLogger(),
+    now: NOON,
+    search: async () => assert.fail("a Nota Parana nao tem o que consultar"),
+    readExternal: async (site, url) => {
+      reads.push(site);
+      return { price: 49.9, title: "A Plague Tale: Requiem" };
+    },
+  });
+
+  assert.deepStrictEqual(reads, ["XBOX"]);
+  assert.strictEqual(summary.notified, 1);
+  assert.strictEqual(summary.external, 1);
+  assert.match(messaging.sent[0].notification.body, /R\$ 49,90 na Xbox Store/);
+  // O toque no alerta abre o site: o url e contrato com o app, como o barCode.
+  assert.strictEqual(messaging.sent[0].data.url, trackedGame().g1.url);
+  assert.strictEqual(messaging.sent[0].data.barCode, "");
+
+  assert.deepStrictEqual(db.updates, [
+    {
+      id: "g1",
+      values: { lastCheckedAt: NOON, currentPrice: 49.9, checkError: null, lastNotifiedPrice: 49.9, lastNotifiedAt: NOON },
+    },
+  ]);
+});
+
+test("link fora do horario dele nao e lido", async () => {
+  const db = fakeDb({ tracking: trackedGame() });
+
+  const summary = await run({
+    db,
+    messaging: fakeMessaging(),
+    logger: fakeLogger(),
+    now: NOW,
+    search: async () => ({ offers: [], discarded: 0 }),
+    readExternal: async () => assert.fail("09:00 nao e a hora deste jogo"),
+  });
+
+  assert.strictEqual(summary.checked, 0);
+});
+
+test("rodada manual le todo link, e rodada fora do horario da Nota Parana a deixa de fora", async () => {
+  const db = fakeDb({ tracking: { ...trackedProduct(), ...trackedGame() } });
+  let searched = 0;
+  let read = 0;
+
+  await run({
+    db,
+    messaging: fakeMessaging(),
+    logger: fakeLogger(),
+    now: NOW,
+    notaParanaRound: false,
+    allExternal: true,
+    search: async () => {
+      searched++;
+      return { offers: [], discarded: 0 };
+    },
+    readExternal: async () => {
+      read++;
+      return { price: 299.95, title: "x" };
+    },
+  });
+
+  assert.strictEqual(searched, 0);
+  assert.strictEqual(read, 1);
+});
+
+test("falha de leitura e gravada para a tela, sem mexer no preco nem no aviso", async () => {
+  const db = fakeDb({ tracking: trackedGame({ currentPrice: 299.95, lastNotifiedPrice: 49 }) });
+
+  const summary = await run({
+    db,
+    messaging: fakeMessaging(),
+    logger: fakeLogger(),
+    now: NOON,
+    readExternal: async () => {
+      throw new Error("a pagina da Xbox mudou de formato (estado nao encontrado)");
+    },
+  });
+
+  assert.strictEqual(summary.failed, 1);
+  assert.deepStrictEqual(db.updates, [
+    { id: "g1", values: { checkError: "a pagina da Xbox mudou de formato (estado nao encontrado)" } },
+  ]);
+});
+
+test("nome vazio no cadastro vem do site, e nome escrito nao e trocado", async () => {
+  const db = fakeDb({
+    tracking: {
+      ...trackedGame({ description: "" }),
+      g2: { ...trackedGame().g1, description: "Meu nome" },
+    },
+  });
+  const messaging = fakeMessaging();
+
+  await run({
+    db,
+    messaging,
+    logger: fakeLogger(),
+    now: NOON,
+    readExternal: async () => ({ price: 299.95, title: "A Plague Tale: Requiem" }),
+  });
+
+  assert.strictEqual(db.updates.find((u) => u.id === "g1").values.description, "A Plague Tale: Requiem");
+  assert.strictEqual("description" in db.updates.find((u) => u.id === "g2").values, false);
+});
+
+test("grupo misto: o alvo do grupo vale para o jogo e para o produto do mercado", async () => {
+  const db = fakeDb({
+    tracking: {
+      ...trackedProduct({ groupId: "grp", targetPrice: 1 }),
+      ...trackedGame({ groupId: "grp", targetPrice: 1 }),
+    },
+    trackingGroup: { grp: { name: "Promocoes", targetPrice: 100, active: true } },
+  });
+  const messaging = fakeMessaging();
+
+  await run({
+    db,
+    messaging,
+    logger: fakeLogger(),
+    now: NOON,
+    search: async () => ({ offers: [offer("64.79")], discarded: 0 }),
+    readExternal: async () => ({ price: 59.97, title: "x" }),
+  });
+
+  assert.strictEqual(messaging.sent.length, 2);
+  assert.ok(messaging.sent.every((m) => /Grupo Promocoes/.test(m.notification.body)));
+});
+
+test("a imagem do site so e gravada quando muda", async () => {
+  const db = fakeDb({
+    tracking: {
+      ...trackedGame(),
+      g2: { ...trackedGame().g1, imageUrl: "https://img/1" },
+    },
+  });
+
+  await run({
+    db,
+    messaging: fakeMessaging(),
+    logger: fakeLogger(),
+    now: NOON,
+    readExternal: async () => ({ price: 299.95, title: "x", imageUrl: "https://img/1" }),
+  });
+
+  assert.strictEqual(db.updates.find((u) => u.id === "g1").values.imageUrl, "https://img/1");
+  assert.strictEqual("imageUrl" in db.updates.find((u) => u.id === "g2").values, false);
+});

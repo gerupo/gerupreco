@@ -25,32 +25,44 @@
 
 const MIN_INTERVAL_MS = 400;
 
-let queue = Promise.resolve();
-let lastRequestAt = 0;
-
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
- * Espera a vez na fila. Resolve quando a consulta pode partir.
+ * Uma fila independente, com o proprio intervalo.
+ *
+ * Existe porque os sites externos (Xbox, Steam) nao dividem limite com a Nota
+ * Parana: espera-los na mesma fila atrasaria a rodada dos mercados sem proteger
+ * ninguem. Cada destino ganha a sua.
  */
-function awaitSlot() {
-  const slot = queue.then(async () => {
-    const remaining = lastRequestAt + MIN_INTERVAL_MS - Date.now();
+function createSpacer(minIntervalMs) {
+  let queue = Promise.resolve();
+  let lastRequestAt = 0;
 
-    if (remaining > 0) {
-      await sleep(remaining);
-    }
+  /**
+   * Espera a vez na fila. Resolve quando a consulta pode partir.
+   */
+  return function awaitSlot() {
+    const slot = queue.then(async () => {
+      const remaining = lastRequestAt + minIntervalMs - Date.now();
 
-    lastRequestAt = Date.now();
-  });
+      if (remaining > 0) {
+        await sleep(remaining);
+      }
 
-  // A fila nao pode quebrar: um erro em quem esperava atras deixaria toda
-  // consulta seguinte rejeitada de saida.
-  queue = slot.catch(() => {});
+      lastRequestAt = Date.now();
+    });
 
-  return slot;
+    // A fila nao pode quebrar: um erro em quem esperava atras deixaria toda
+    // consulta seguinte rejeitada de saida.
+    queue = slot.catch(() => {});
+
+    return slot;
+  };
 }
 
-module.exports = { awaitSlot, MIN_INTERVAL_MS };
+/** A fila da Nota Parana. */
+const awaitSlot = createSpacer(MIN_INTERVAL_MS);
+
+module.exports = { awaitSlot, createSpacer, MIN_INTERVAL_MS };

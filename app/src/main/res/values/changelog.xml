@@ -13,13 +13,13 @@
     <string name="changelog_dismiss">Entendi</string>
 
     <string-array name="changelog_titles">
-        <item>Toque no aviso e veja os preços</item>
-        <item>Produtos agrupados ficam dentro do grupo</item>
+        <item>Rastreie preços na Xbox e na Steam</item>
+        <item>Grupos com produtos de qualquer lugar</item>
     </string-array>
 
     <string-array name="changelog_descriptions">
-        <item>Quando chegar um aviso de preço, toque nele: o app abre direto na lista de preços daquele produto, com a loja mais barata no topo.</item>
-        <item>No Rastreamento, a lista de produtos mostra só quem não está em grupo. Toque num grupo para abrir os produtos dele logo abaixo, e toque de novo para fechar. Para editar o grupo, segure o dedo sobre ele.</item>
+        <item>No Rastreamento, toque em + e cole o link de um jogo da Xbox Store ou da Steam. Escolha o preço alvo e de quanto em quanto tempo verificar (por exemplo, uma vez por dia ao meio-dia). Quando o preço chegar ao alvo, chega o aviso, e tocar nele abre a loja.</item>
+        <item>Um grupo pode juntar produtos do mercado e jogos das lojas sob o mesmo preço alvo. Para pôr um link num grupo, escreva o nome do grupo no cadastro ou segure o dedo sobre ele.</item>
     </string-array>
 
 </resources>

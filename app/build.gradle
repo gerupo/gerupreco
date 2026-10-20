@@ -3,7 +3,7 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
-def appVersionCode = 21
+def appVersionCode = 22
 
 android {
     namespace = 'com.vacari.gerupreco'
@@ -91,6 +91,12 @@ dependencies {
 
     // Database
     implementation 'com.j256.ormlite:ormlite-android:6.1'
+
+    // Imagens
+    // A capa dos links de loja. Uma lista rolando com imagem da rede pede cache
+    // em disco e cancelamento quando a linha e reciclada - escrito a mao, o
+    // erro classico e a capa de um jogo aparecer no card de outro.
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
 
     // Lombok
     compileOnly 'org.projectlombok:lombok:1.18.46'

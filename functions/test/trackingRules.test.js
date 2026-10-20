@@ -201,3 +201,15 @@ test("preco acima do alvo rearma mesmo com o prazo vencido", () => {
   assert.strictEqual(decision.notify, false);
   assert.strictEqual(decision.lastNotifiedPrice, null);
 });
+
+test("leitura de hora em hora repete o lembrete no mesmo horario, sem adiantar", () => {
+  // Com o corte de 23h, avisado ao meio-dia, a leitura das 11h do dia seguinte
+  // ja passaria do corte - e o aviso adiantaria uma hora por dia.
+  const plan = { active: true, targetPrice: 10 };
+  const external = (hoursAgo) =>
+    rules.decide(plan, avisado(9.5, NOW - hoursAgo * HOUR), { price: 9.5 }, NOW,
+      rules.EXTERNAL_REMINDER_AFTER_MS).notify;
+
+  assert.strictEqual(external(23), false);
+  assert.strictEqual(external(24) && external(24 - 5 / HOUR), true);
+});

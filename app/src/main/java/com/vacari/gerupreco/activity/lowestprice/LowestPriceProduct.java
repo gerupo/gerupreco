@@ -318,7 +318,7 @@ public class LowestPriceProduct extends AppCompatActivity {
         Tracking tracking = trackedBy(item.getBarCode());
         boolean isNew = tracking == null;
         if (isNew) {
-            tracking = TrackProductDialog.newFor(item);
+            tracking = TrackProductDialog.newFor(this, item);
         }
 
         new TrackProductDialog(this, tracking, trackingGroups,

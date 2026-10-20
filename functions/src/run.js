@@ -4,6 +4,8 @@ const notaParana = require("./notaParana");
 const rules = require("./trackingRules");
 const message = require("./message");
 const notify = require("./notify");
+const schedule = require("./schedule");
+const sites = require("./sites");
 
 /**
  * Uma rodada da rotina de alertas.
@@ -12,8 +14,27 @@ const notify = require("./notify");
  * inteira sem Firestore nem FCM. A hora tambem entra por parametro, senao a
  * janela de 24 horas so seria testavel com dados fabricados no instante do
  * teste.
+ *
+ * Sao duas partes sobre o mesmo cadastro, separadas pelo campo "site": sem ele
+ * o produto e da Nota Parana, consultado por codigo de barras; com ele, e um
+ * link de loja, lido no proprio site. As duas dividem o grupo, o alcance e a
+ * regra de quando avisar - por isso um grupo pode juntar uma cerveja do mercado
+ * e um jogo da Xbox sob o mesmo alvo.
+ *
+ * - notaParanaRound: se a Nota Parana entra nesta rodada. O agendador liga so
+ *   nos quatro horarios dela; rodada manual liga sempre.
+ * - allExternal: le todo link ativo, e nao so os que vencem nesta hora.
  */
-async function run({ db, messaging, logger, now = Date.now(), search = notaParana.searchLowestPrice }) {
+async function run({
+  db,
+  messaging,
+  logger,
+  now = Date.now(),
+  search = notaParana.searchLowestPrice,
+  readExternal = sites.readPrice,
+  notaParanaRound = true,
+  allExternal = false,
+}) {
   const [trackings, groupsById, tokensByDevice] = await Promise.all([
     loadTrackings(db),
     loadGroups(db),
@@ -21,20 +42,30 @@ async function run({ db, messaging, logger, now = Date.now(), search = notaParan
   ]);
 
   const plans = [];
+  const externalPlans = [];
+  const slot = schedule.slotOf(now);
 
   for (const tracking of trackings) {
     const plan = rules.resolvePlan(tracking, groupsById);
 
     // Pausado ou sem alvo nao e consultado: gastaria uma chamada a Nota Parana
     // - e a paciencia do IP - para uma comparacao que nao existe.
-    if (plan.active && plan.targetPrice !== null && plan.targetPrice !== undefined && tracking.barCode) {
+    if (!plan.active || plan.targetPrice === null || plan.targetPrice === undefined) {
+      continue;
+    }
+
+    if (tracking.site) {
+      if (tracking.url && (allExternal || schedule.isDue(tracking, slot))) {
+        externalPlans.push({ tracking, plan });
+      }
+    } else if (notaParanaRound && tracking.barCode) {
       plans.push({ tracking, plan });
     }
   }
 
-  if (plans.length === 0) {
-    logger.info("Nenhum produto rastreado ativo com alvo definido; rodada encerrada.");
-    return { checked: 0, notified: 0, failed: 0, discarded: 0 };
+  if (plans.length === 0 && externalPlans.length === 0) {
+    logger.info("Nenhum produto rastreado a consultar nesta rodada; rodada encerrada.");
+    return { checked: 0, notified: 0, failed: 0, discarded: 0, external: 0 };
   }
 
   const barCodes = [...new Set(plans.map(({ tracking }) => tracking.barCode))];
@@ -82,7 +113,22 @@ async function run({ db, messaging, logger, now = Date.now(), search = notaParan
     const update = { lastCheckedAt: now };
 
     if (decision.notify) {
-      const sent = await send({ db, messaging, logger, tracking, plan, lowest, tokensByDevice });
+      const alert = message.buildAlert({
+        description: tracking.description,
+        groupName: plan.groupName,
+        price: lowest.price,
+        targetPrice: plan.targetPrice,
+        offer: lowest.offer,
+      });
+      const sent = await send({
+        messaging,
+        logger,
+        tracking,
+        plan,
+        tokensByDevice,
+        alert,
+        data: { barCode: tracking.barCode },
+      });
 
       if (sent) {
         notified++;
@@ -99,21 +145,112 @@ async function run({ db, messaging, logger, now = Date.now(), search = notaParan
     updates.push({ id: tracking.id, values: update });
   }
 
+  const external = await checkExternal({ messaging, logger, now, externalPlans, tokensByDevice, readExternal });
+  updates.push(...external.updates);
+  notified += external.notified;
+
   await commit(db, updates, logger);
 
   const summary = {
     checked: updates.length,
     notified,
-    failed: failures.size,
+    failed: failures.size + external.failed,
     discarded,
+    external: external.updates.length,
   };
 
   logger.info(
-    `Rodada concluida: ${summary.checked} produto(s) avaliado(s), ${summary.notified} alerta(s), ` +
-      `${summary.failed} consulta(s) com falha, ${summary.discarded} registro(s) forjado(s) descartado(s).`
+    `Rodada concluida: ${summary.checked} produto(s) avaliado(s), ${summary.external} deles em site, ` +
+      `${summary.notified} alerta(s), ${summary.failed} consulta(s) com falha, ` +
+      `${summary.discarded} registro(s) forjado(s) descartado(s).`
   );
 
   return summary;
+}
+
+/**
+ * A parte da rodada que le os links de loja.
+ *
+ * Diferente da Nota Parana, a falha aqui e gravada (checkError): e o unico
+ * jeito de a tela dizer que o link quebrou ou que a pagina mudou de formato.
+ * Sem isso o card seguiria mostrando o ultimo preco lido, como se a leitura
+ * continuasse valendo. O preco atual e o estado do aviso nao sao tocados na
+ * falha, pelo mesmo motivo do lado da Nota Parana: erro de leitura nao e alta
+ * de preco.
+ *
+ * Nao ha janela de datas: o preco lido e o que o site cobra no momento da
+ * rodada.
+ */
+async function checkExternal({ messaging, logger, now, externalPlans, tokensByDevice, readExternal }) {
+  const updates = [];
+  let notified = 0;
+  let failed = 0;
+
+  // Um de cada vez, pelo mesmo motivo da Nota Parana: varios jogos da mesma
+  // loja sairiam em rajada.
+  for (const { tracking, plan } of externalPlans) {
+    const label = sites.label(tracking.site);
+    let result;
+
+    try {
+      result = await readExternal(tracking.site, tracking.url);
+    } catch (error) {
+      failed++;
+      logger.error(`Falha ao ler "${tracking.description || tracking.url}" na ${label}: ${error.message}`);
+      updates.push({ id: tracking.id, values: { checkError: error.message } });
+      continue;
+    }
+
+    const update = { lastCheckedAt: now, currentPrice: result.price, checkError: null };
+
+    // A imagem acompanha o site: so grava quando muda, para a rodada de hora em
+    // hora nao reescrever o mesmo endereco toda vez.
+    if (result.imageUrl && result.imageUrl !== tracking.imageUrl) {
+      update.imageUrl = result.imageUrl;
+    }
+
+    // O nome e opcional no cadastro: quem cola o link nao precisa digitar o que
+    // o site ja sabe. So preenche o vazio, nunca troca o que o usuario escreveu.
+    const description = tracking.description || result.title || "";
+    if (!tracking.description && result.title) {
+      update.description = result.title;
+    }
+
+    const decision = rules.decide(plan, tracking, { price: result.price }, now,
+      rules.EXTERNAL_REMINDER_AFTER_MS);
+
+    if (decision.notify) {
+      const alert = message.buildExternalAlert({
+        description,
+        groupName: plan.groupName,
+        price: result.price,
+        targetPrice: plan.targetPrice,
+        siteLabel: label,
+      });
+      const sent = await send({
+        messaging,
+        logger,
+        tracking: { ...tracking, description },
+        plan,
+        tokensByDevice,
+        alert,
+        data: { url: tracking.url },
+      });
+
+      if (sent) {
+        notified++;
+        update.lastNotifiedPrice = decision.lastNotifiedPrice;
+        update.lastNotifiedAt = now;
+      }
+    } else if (decision.changed) {
+      update.lastNotifiedPrice = decision.lastNotifiedPrice;
+      update.lastNotifiedAt = null;
+    }
+
+    updates.push({ id: tracking.id, values: update });
+  }
+
+  return { updates, notified, failed };
 }
 
 /**
@@ -124,15 +261,7 @@ async function run({ db, messaging, logger, now = Date.now(), search = notaParan
  * gravar, entao a proxima rodada tenta de novo - o token reaparece assim que o
  * app for aberto naquele aparelho.
  */
-async function send({ db, messaging, logger, tracking, plan, lowest, tokensByDevice }) {
-  const alert = message.buildAlert({
-    description: tracking.description,
-    groupName: plan.groupName,
-    price: lowest.price,
-    targetPrice: plan.targetPrice,
-    offer: lowest.offer,
-  });
-
+async function send({ messaging, logger, tracking, plan, tokensByDevice, alert, data }) {
   let target;
 
   if (rules.isForAllDevices(plan)) {
@@ -152,7 +281,7 @@ async function send({ db, messaging, logger, tracking, plan, lowest, tokensByDev
   }
 
   try {
-    await messaging.send(notify.buildMessage(target, { ...alert, barCode: tracking.barCode }));
+    await messaging.send(notify.buildMessage(target, { ...alert, ...data }));
     logger.info(`Alerta enviado: ${alert.title} - ${alert.body.replace(/\n/g, " ")}`);
     return true;
   } catch (error) {

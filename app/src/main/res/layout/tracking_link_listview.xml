@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/tracking_card"
+    style="@style/Widget.GeruPreco.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/space_stack_gap"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- Card do link de loja. A capa fica ao lado do card inteiro, e nao so
+         da linha do nome: o card ja tem tres linhas de texto, e a miniatura cabe
+         na altura dele sem crescer o card. Some enquanto o servidor nao leu a
+         capa. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/space_gutter">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/tracking_image"
+            android:layout_width="@dimen/tracking_image_width"
+            android:layout_height="@dimen/tracking_image_height"
+            android:layout_marginEnd="@dimen/space_stack_gap"
+            android:background="@color/surface_container_high"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:shapeAppearance="@style/ShapeAppearance.GeruPreco.Small" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- O nome tem a linha inteira ao lado da capa, e o alvo desce para
+                 a linha do alcance. Na linha do nome o alvo disputava largura
+                 com a capa, e o nome longo quebrava em quatro. -->
+            <TextView
+                android:id="@+id/tracking_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/product"
+                android:textAppearance="@style/TextAppearance.GeruPreco.TitleMd" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_base"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tracking_scope"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/tracking_scope_all"
+                    android:textAppearance="@style/TextAppearance.GeruPreco.LabelCaps" />
+
+                <TextView
+                    android:id="@+id/tracking_paused"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_base"
+                    android:background="@drawable/bg_chip"
+                    android:text="@string/tracking_paused"
+                    android:textAppearance="@style/TextAppearance.GeruPreco.LabelCaps"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tracking_target"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_stack_gap"
+                    android:text="@string/price_placeholder"
+                    android:textAppearance="@style/TextAppearance.GeruPreco.PriceDisplay" />
+
+            </LinearLayout>
+
+            <!-- A loja, quando o servidor le o link e o
+                 que ele leu da ultima vez - ou por que nao conseguiu. Sem isto um
+                 link quebrado ficaria em silencio, igual a um preco ainda alto. -->
+            <TextView
+                android:id="@+id/tracking_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_base"
+                android:textAppearance="@style/TextAppearance.GeruPreco.BodySm" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

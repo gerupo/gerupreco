@@ -154,7 +154,7 @@
     <string name="tracking_scope_all">Todos os aparelhos</string>
     <string name="tracking_scope_this_device">Este aparelho</string>
     <string name="tracking_empty">Nenhum produto rastreado</string>
-    <string name="tracking_empty_hint">Segure um produto na lista do GeruPreço e escolha "Rastrear preço".</string>
+    <string name="tracking_empty_hint">Segure um produto na lista do GeruPreço e escolha "Rastrear preço", ou toque em + para colar o link de uma loja.</string>
     <string name="tracking_saved">%1$s entrou no rastreamento</string>
     <string name="tracking_tracked">Preço rastreado</string>
     <string name="tracking_removed">%1$s saiu do rastreamento</string>
@@ -174,6 +174,35 @@
     <string name="tracking_alert_title">%1$s baixou</string>
     <string name="tracking_alert_body">%1$s em %2$s (alvo %3$s)</string>
     <string name="tracking_group_label">Grupo</string>
+    <string name="tracking_sites_header">Sites</string>
+    <string name="tracking_unnamed_link">Produto da %1$s</string>
+    <string name="tracking_add_link">Rastrear link de loja</string>
+    <string name="tracking_track_link">Rastrear link</string>
+    <string name="tracking_link_label">Link do produto</string>
+    <string name="tracking_link_hint">Cole o link da loja</string>
+    <string name="tracking_link_required">Cole o link do produto.</string>
+    <string name="tracking_link_wrong_site">Esse link não é de um produto da %1$s.</string>
+    <string name="tracking_link_saved">Link salvo. A primeira leitura sai na próxima hora cheia.</string>
+    <string name="tracking_site_label">Loja</string>
+    <string name="tracking_name_label">Nome</string>
+    <string name="tracking_name_hint">Opcional: vem do site na primeira leitura</string>
+    <string name="tracking_interval_label">Verificar</string>
+    <string name="tracking_start_hour_label">A partir das</string>
+    <string name="tracking_interval_hourly">De hora em hora</string>
+    <string name="tracking_interval_every">A cada %1$d horas</string>
+    <string name="tracking_interval_daily">Uma vez por dia</string>
+    <string name="tracking_hour">%1$02d:00</string>
+    <string name="tracking_schedule_hourly">de hora em hora</string>
+    <string name="tracking_schedule_daily">todo dia às %1$s</string>
+    <string name="tracking_schedule_every">a cada %1$d h, a partir das %2$s</string>
+    <string name="tracking_status_waiting">aguardando a primeira leitura</string>
+    <string name="tracking_status_price">agora %1$s</string>
+    <string name="tracking_status_error">não deu para ler: %1$s</string>
+    <string name="tracking_unknown_site">Loja desconhecida. Atualize o app.</string>
+    <string name="tracking_open_site">Abrir no site</string>
+    <string name="tracking_open_site_failed">Nenhum app para abrir o link.</string>
+    <string name="site_xbox">Xbox Store</string>
+    <string name="site_steam">Steam</string>
     <!-- Um so lugar define o canal: o manifesto (canal padrao que o sistema usa
          ao desenhar com o app fechado) e o TrackingNotifier leem daqui. -->
     <string name="tracking_channel_id" translatable="false">price_alerts</string>

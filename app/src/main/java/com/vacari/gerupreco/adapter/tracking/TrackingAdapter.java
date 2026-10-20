@@ -12,12 +12,16 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.google.android.material.card.MaterialCardView;
 import com.vacari.gerupreco.R;
 import com.vacari.gerupreco.activity.tracking.TrackingActivity;
 import com.vacari.gerupreco.model.firebase.Tracking;
 import com.vacari.gerupreco.model.firebase.TrackingGroup;
+import com.vacari.gerupreco.util.CheckInterval;
+import com.vacari.gerupreco.util.ExternalSite;
 import com.vacari.gerupreco.util.PriceUtil;
+import com.vacari.gerupreco.util.StringUtil;
 import com.vacari.gerupreco.util.TrackingPlan;
 
 import java.math.BigDecimal;
@@ -29,8 +33,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Lista do rastreamento: grupos primeiro, produtos sem grupo depois, com um
- * cabecalho anunciando cada bloco.
+ * Lista do rastreamento: grupos primeiro, produtos sem grupo depois e links de
+ * loja sem grupo por ultimo, com um cabecalho anunciando cada bloco.
  *
  * Uma lista so, e nao duas abas como no comparador do carrinho: grupos e
  * produtos nao competem entre si, sao o mesmo cadastro em dois niveis, e o
@@ -40,12 +44,27 @@ import java.util.Set;
  * do grupo, e o toque no card do grupo abre e fecha a lista dele logo abaixo.
  * Repetir o produto nos dois lugares fazia o bloco de produtos crescer com
  * linhas cujo alvo nem e o delas.
+ *
+ * Dentro do grupo produto e link se misturam, porque o grupo e justamente o
+ * que os junta sob um alvo. Fora dele ficam em blocos separados: o link tem uma
+ * linha a mais, com o que o servidor leu, e alternar os dois formatos numa
+ * lista so tornaria a leitura irregular.
  */
 public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_GROUP = 1;
     private static final int TYPE_PRODUCT = 2;
+
+    /**
+     * Link de loja tem layout proprio: capa a esquerda, nome com a linha
+     * inteira e o alvo descendo para a linha do alcance. Com o alvo ao lado do
+     * nome, como no card de produto, o nome disputava largura com a capa e um
+     * titulo longo ("Warhammer 40,000: Space Marine 2") quebrava em quatro
+     * linhas. O produto do mercado segue no layout de antes: nao tem capa, e o
+     * nome dele tem largura de sobra.
+     */
+    private static final int TYPE_LINK = 3;
 
     private final TrackingActivity mActivity;
     private final List<Row> rows = new ArrayList<>();
@@ -94,6 +113,7 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         Map<String, List<Tracking>> membersByGroup = new HashMap<>();
         List<Tracking> ungrouped = new ArrayList<>();
+        List<Tracking> links = new ArrayList<>();
 
         // "Esta num grupo" e o que o TrackingPlan resolve, nao o groupId cru: o
         // produto cujo grupo sumiu do cadastro cai no proprio alvo, e se fosse
@@ -103,6 +123,8 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             if (plan.isInGroup()) {
                 membersByGroup.computeIfAbsent(tracking.getGroupId(), id -> new ArrayList<>())
                         .add(tracking);
+            } else if (tracking.isExternal()) {
+                links.add(tracking);
             } else {
                 ungrouped.add(tracking);
             }
@@ -137,6 +159,13 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         }
 
+        if (!links.isEmpty()) {
+            rows.add(header(mActivity.getString(R.string.tracking_sites_header)));
+            for (Tracking tracking : links) {
+                rows.add(product(tracking, false));
+            }
+        }
+
         notifyDataSetChanged();
     }
 
@@ -156,7 +185,7 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     private Row product(Tracking tracking, boolean nested) {
         Row row = new Row();
-        row.type = TYPE_PRODUCT;
+        row.type = tracking.isExternal() ? TYPE_LINK : TYPE_PRODUCT;
         row.tracking = tracking;
         row.nested = nested;
         return row;
@@ -180,6 +209,11 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (viewType == TYPE_GROUP) {
             return new GroupViewHolder(
                     inflater.inflate(R.layout.tracking_group_listview, parent, false));
+        }
+
+        if (viewType == TYPE_LINK) {
+            return new ProductViewHolder(
+                    inflater.inflate(R.layout.tracking_link_listview, parent, false));
         }
 
         return new ProductViewHolder(
@@ -240,14 +274,96 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         // obsoleto, sem nada dizendo qual valia.
         TrackingPlan plan = TrackingPlan.of(tracking, groupsById);
 
-        holder.description.setText(tracking.getDescription());
+        holder.description.setText(displayName(tracking));
         holder.target.setText(formatTarget(plan.getTargetPrice()));
         holder.scope.setText(scopeLabel(plan.isForAllDevices()));
 
         holder.paused.setVisibility(plan.isActive() ? View.GONE : View.VISIBLE);
 
+        bindStatus(holder.status, tracking);
+        bindImage(holder.image, tracking);
+
         holder.tracking = tracking;
         holder.card.setOnClickListener(v -> mActivity.editTracking(tracking));
+    }
+
+    /**
+     * O nome do link pode estar vazio ate a primeira leitura, quando o servidor
+     * o preenche com o titulo do site. Ate la a linha diz so a loja: o link
+     * inteiro chegou a ser usado aqui, e ocupava cinco linhas do card.
+     */
+    private String displayName(Tracking tracking) {
+        if (StringUtil.isNotEmpty(tracking.getDescription()) || !tracking.isExternal()) {
+            return tracking.getDescription();
+        }
+
+        ExternalSite site = ExternalSite.fromKey(tracking.getSite());
+        return mActivity.getString(R.string.tracking_unnamed_link,
+                site == null ? tracking.getSite() : mActivity.getString(site.getLabelRes()));
+    }
+
+    /**
+     * Loja, quando o servidor le, e o que ele leu da ultima vez. A falha aparece
+     * em vez do preco, e em cor de erro: o preco velho continuaria na tela como
+     * se a leitura seguisse valendo, e um link quebrado ficaria tao calado
+     * quanto um preco que so nao baixou.
+     */
+    private void bindStatus(TextView status, Tracking tracking) {
+        if (status == null) {
+            return;
+        }
+
+        ExternalSite site = ExternalSite.fromKey(tracking.getSite());
+        String siteName = site == null ? tracking.getSite() : mActivity.getString(site.getLabelRes());
+
+        String reading;
+        boolean failed = StringUtil.isNotEmpty(tracking.getCheckError());
+
+        if (failed) {
+            reading = mActivity.getString(R.string.tracking_status_error, tracking.getCheckError());
+        } else if (tracking.getCurrentPrice() == null) {
+            reading = mActivity.getString(R.string.tracking_status_waiting);
+        } else {
+            reading = mActivity.getString(R.string.tracking_status_price,
+                    PriceUtil.format(BigDecimal.valueOf(tracking.getCurrentPrice())));
+        }
+
+        status.setText(siteName + " · " + schedule(tracking) + " · " + reading);
+        status.setTextColor(mActivity.getColor(failed ? R.color.error : R.color.on_surface_variant));
+    }
+
+    /**
+     * A capa do link, quando o servidor ja a leu. O clear e obrigatorio mesmo
+     * sem imagem: a linha e reciclada, e sem cancelar o pedido anterior a capa
+     * de um jogo terminaria de carregar no card de outro produto.
+     */
+    private void bindImage(ImageView image, Tracking tracking) {
+        if (image == null) {
+            return;
+        }
+
+        Glide.with(mActivity).clear(image);
+
+        if (StringUtil.isEmpty(tracking.getImageUrl())) {
+            image.setVisibility(View.GONE);
+            return;
+        }
+
+        image.setVisibility(View.VISIBLE);
+        Glide.with(mActivity).load(tracking.getImageUrl()).centerCrop().into(image);
+    }
+
+    private String schedule(Tracking tracking) {
+        int hours = CheckInterval.hoursOf(tracking);
+        String start = mActivity.getString(R.string.tracking_hour, CheckInterval.startHourOf(tracking));
+
+        if (!CheckInterval.usesStartHour(hours)) {
+            return mActivity.getString(R.string.tracking_schedule_hourly);
+        }
+        if (hours == 24) {
+            return mActivity.getString(R.string.tracking_schedule_daily, start);
+        }
+        return mActivity.getString(R.string.tracking_schedule_every, hours, start);
     }
 
     private String formatTarget(Double value) {
@@ -339,6 +455,9 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         final TextView target;
         final TextView scope;
         final TextView paused;
+        /** So no layout de link; nulos no card de produto do mercado. */
+        final TextView status;
+        final ImageView image;
 
         Tracking tracking;
 
@@ -351,6 +470,8 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             target = view.findViewById(R.id.tracking_target);
             scope = view.findViewById(R.id.tracking_scope);
             paused = view.findViewById(R.id.tracking_paused);
+            status = view.findViewById(R.id.tracking_status);
+            image = view.findViewById(R.id.tracking_image);
         }
 
         @Override
@@ -381,6 +502,13 @@ public class TrackingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             addToGroup.setVisible(!groupsById.isEmpty() && !current.isInGroup());
             addToGroup.setOnMenuItemClickListener(menuItem -> {
                 mActivity.addToGroup(current);
+                return true;
+            });
+
+            MenuItem openSite = menu.findItem(R.id.action_tracking_open_site);
+            openSite.setVisible(current.isExternal() && StringUtil.isNotEmpty(current.getUrl()));
+            openSite.setOnMenuItemClickListener(menuItem -> {
+                mActivity.openSite(current);
                 return true;
             });
 

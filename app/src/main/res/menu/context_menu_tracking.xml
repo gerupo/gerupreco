@@ -14,6 +14,10 @@
     <item
         android:id="@+id/action_tracking_add_to_group"
         android:title="@string/tracking_add_to_group" />
+    <!-- So no rastreamento externo: o produto da Nota Parana nao tem link. -->
+    <item
+        android:id="@+id/action_tracking_open_site"
+        android:title="@string/tracking_open_site" />
     <item
         android:id="@+id/action_tracking_stop"
         android:title="@string/tracking_stop" />

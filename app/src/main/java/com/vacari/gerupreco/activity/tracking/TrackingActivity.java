@@ -1,6 +1,9 @@
 package com.vacari.gerupreco.activity.tracking;
 
 import android.app.ProgressDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
@@ -20,6 +23,7 @@ import com.vacari.gerupreco.model.firebase.Tracking;
 import com.vacari.gerupreco.model.firebase.TrackingGroup;
 import com.vacari.gerupreco.repository.TrackingGroupRepository;
 import com.vacari.gerupreco.repository.TrackingRepository;
+import com.vacari.gerupreco.util.ExternalSite;
 import com.vacari.gerupreco.util.StringUtil;
 import com.vacari.gerupreco.util.TrackingScopes;
 
@@ -34,6 +38,9 @@ import java.util.Objects;
  * Quem consulta preco e compara com o alvo e a rotina agendada no servidor -
  * esta tela e so o cadastro que ela le. Por isso nao ha consulta a Nota Parana
  * aqui, e o que se ve e sempre o que o servidor vai usar na proxima rodada.
+ *
+ * O mesmo vale para os links de loja: o preco "agora" que aparece no card e o
+ * que o servidor leu da ultima vez, e nao uma leitura feita pelo aparelho.
  */
 public class TrackingActivity extends AppCompatActivity {
 
@@ -65,6 +72,41 @@ public class TrackingActivity extends AppCompatActivity {
         mAdapter = new TrackingAdapter(this);
         recyclerView.setAdapter(mAdapter);
         recyclerView.setItemAnimator(new DefaultItemAnimator());
+
+        findViewById(R.id.tracking_add_link).setOnClickListener(v -> addLink());
+    }
+
+    /**
+     * O link e o unico rastreamento que nasce nesta tela: o produto da Nota
+     * Parana nasce na lista do GeruPreco, onde o codigo de barras ja esta.
+     */
+    private void addLink() {
+        new TrackProductDialog(this, TrackProductDialog.newLink(this), groups,
+                saved -> runOnUiThread(() -> {
+                    if (saved != null) {
+                        Toast.makeText(this, R.string.tracking_link_saved, Toast.LENGTH_LONG).show();
+                    }
+                    load();
+                })).show();
+    }
+
+    /**
+     * O toque no alerta tambem abre o site, mas por aqui da para conferir a
+     * pagina a qualquer hora - inclusive quando o card diz que a leitura falhou.
+     */
+    public void openSite(Tracking tracking) {
+        // So link de loja conhecida: o cadastro e publico, e o que estiver
+        // gravado ali e aberto pelo sistema sem mais perguntas.
+        if (ExternalSite.detect(tracking.getUrl()) == null) {
+            Toast.makeText(this, R.string.tracking_open_site_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(tracking.getUrl())));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.tracking_open_site_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
@@ -105,6 +147,14 @@ public class TrackingActivity extends AppCompatActivity {
     }
 
     public void editTracking(Tracking tracking) {
+        // Loja que esta versao nao conhece: um cadastro feito por uma versao
+        // mais nova. Editar aqui regravaria o documento sem os campos que esta
+        // versao nao sabe que existem.
+        if (tracking.isExternal() && ExternalSite.fromKey(tracking.getSite()) == null) {
+            Toast.makeText(this, R.string.tracking_unknown_site, Toast.LENGTH_LONG).show();
+            return;
+        }
+
         new TrackProductDialog(this, tracking, groups, saved -> runOnUiThread(this::load)).show();
     }
 

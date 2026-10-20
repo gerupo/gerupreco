@@ -38,4 +38,9 @@
          o glifo grande e empilhado nao cabia tres vezes na tela sem rolagem, e
          rolar para escolher modulo esconde uma das opcoes. -->
     <dimen name="module_icon_size_compact">56dp</dimen>
+
+    <!-- Capa do link de loja no card do rastreamento. 2:3, a proporcao do
+         poster da Xbox e da capa de biblioteca da Steam. -->
+    <dimen name="tracking_image_width">48dp</dimen>
+    <dimen name="tracking_image_height">72dp</dimen>
 </resources>
