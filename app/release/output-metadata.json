@@ -11,9 +11,9 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 22,
+      "versionCode": 23,
       "versionName": "3.4.0-R",
-      "outputFile": "app-v22-release.apk"
+      "outputFile": "app-v23-release.apk"
     }
   ],
   "elementType": "File",
@@ -22,14 +22,14 @@
       "minApi": 28,
       "maxApi": 30,
       "baselineProfiles": [
-        "baselineProfiles/1/app-v22-release.dm"
+        "baselineProfiles/1/app-v23-release.dm"
       ]
     },
     {
       "minApi": 31,
       "maxApi": 2147483647,
       "baselineProfiles": [
-        "baselineProfiles/0/app-v22-release.dm"
+        "baselineProfiles/0/app-v23-release.dm"
       ]
     }
   ],

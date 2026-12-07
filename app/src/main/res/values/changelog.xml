@@ -13,13 +13,11 @@
     <string name="changelog_dismiss">Entendi</string>
 
     <string-array name="changelog_titles">
-        <item>Rastreie preços na Xbox e na Steam</item>
-        <item>Grupos com produtos de qualquer lugar</item>
+        <item>Avisos de erro mais claros</item>
     </string-array>
 
     <string-array name="changelog_descriptions">
-        <item>No Rastreamento, toque em + e cole o link de um jogo da Xbox Store ou da Steam. Escolha o preço alvo e de quanto em quanto tempo verificar (por exemplo, uma vez por dia ao meio-dia). Quando o preço chegar ao alvo, chega o aviso, e tocar nele abre a loja.</item>
-        <item>Um grupo pode juntar produtos do mercado e jogos das lojas sob o mesmo preço alvo. Para pôr um link num grupo, escreva o nome do grupo no cadastro ou segure o dedo sobre ele.</item>
+        <item>Quando os preços de um produto não carregam, o app agora diz o motivo: se a Nota Paraná está fora do ar, se não respondeu a tempo ou se o celular está sem internet. Antes aparecia só “Erro”, e parecia problema no produto.</item>
     </string-array>
 
 </resources>

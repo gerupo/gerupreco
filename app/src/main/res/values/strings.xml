@@ -8,6 +8,10 @@
     <string name="bar_code">Código de barras</string>
     <string name="search">Buscando...</string>
     <string name="error">Erro</string>
+    <string name="api_error_unavailable">A Nota Paraná está fora do ar. Tente de novo mais tarde.</string>
+    <string name="api_error_timeout">A Nota Paraná não respondeu a tempo. Tente de novo mais tarde.</string>
+    <string name="api_error_offline">Sem conexão com a internet.</string>
+    <string name="api_error_generic">Não foi possível consultar os preços na Nota Paraná.</string>
     <string name="new_product">Novo Produto</string>
     <string name="save">Salvar</string>
     <string name="cancel">Cancelar</string>

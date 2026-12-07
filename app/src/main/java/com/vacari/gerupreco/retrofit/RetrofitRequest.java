@@ -2,14 +2,12 @@ package com.vacari.gerupreco.retrofit;
 
 import android.widget.Toast;
 
-import com.vacari.gerupreco.R;
 import com.vacari.gerupreco.activity.lowestprice.LowestPriceActivity;
 import com.vacari.gerupreco.model.notaparana.LowestPrice;
 import com.vacari.gerupreco.model.notaparana.Product;
 import com.vacari.gerupreco.util.Callback;
 import com.vacari.gerupreco.util.DecoyFilter;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +20,7 @@ public class RetrofitRequest {
         RetrofitRequestService apiService = new RetrofitConfig().build().create(RetrofitRequestService.class);
 
         searchLowestPrice(apiService, barCode, callbackRepo, error -> {
-            Toast.makeText(context, context.getString(R.string.error), Toast.LENGTH_LONG).show();
+            Toast.makeText(context, ApiErrorMessage.of(error), Toast.LENGTH_LONG).show();
             context.closeProgress();
         });
     }
@@ -45,7 +43,7 @@ public class RetrofitRequest {
                 // e JSON. Sem esta guarda a recusa do servidor chegava na tela
                 // como "produto sem preco em nenhum estabelecimento".
                 if (!response.isSuccessful()) {
-                    onError.callback(new IOException("HTTP " + response.code()));
+                    onError.callback(new HttpStatusException(response.code()));
                     return;
                 }
 
