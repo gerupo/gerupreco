@@ -1,0 +1,5 @@
+<resources>
+    <item name="despesas_mascara" type="id"/>
+    <item name="despesas_erro_dialogo" type="id"/>
+    <integer name="despesas_transicao">180</integer>
+</resources>

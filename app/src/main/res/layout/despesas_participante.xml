@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/despesas_avatar"
+        android:layout_width="@dimen/despesas_avatar" android:layout_height="@dimen/despesas_avatar"
+        android:gravity="center" android:background="@drawable/bg_module_icon"
+        android:importantForAccessibility="no" android:textAppearance="@style/TextAppearance.GeruPreco.TitleMd"
+        android:textColor="@color/on_primary_container" />
+    <CheckBox android:id="@+id/despesas_participante"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_base" android:minHeight="@dimen/despesas_toque" />
+</LinearLayout>

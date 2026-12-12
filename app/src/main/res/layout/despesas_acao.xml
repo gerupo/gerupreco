@@ -1,0 +1,3 @@
+<com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.GeruPreco.Button.Filled" android:layout_width="match_parent"
+    android:minHeight="@dimen/despesas_toque" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/space_base"/>

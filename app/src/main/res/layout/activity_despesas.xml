@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/background" android:fitsSystemWindows="true"
+    android:orientation="vertical">
+    <TextView android:id="@+id/despesas_rede" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="@dimen/space_base"
+        android:gravity="center" android:background="@color/surface_container"
+        android:textAppearance="@style/TextAppearance.GeruPreco.BodySm"
+        android:textColor="@color/despesas_aviso" android:text="@string/despesas_sem_rede"
+        android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <ScrollView android:id="@+id/despesas_scroll" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:id="@+id/despesas_painel" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:focusableInTouchMode="true" android:importantForAccessibility="no" android:padding="@dimen/space_gutter"/>
+    </ScrollView>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/despesas_adicionar" style="@style/Widget.GeruPreco.Fab"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="end" android:layout_margin="@dimen/space_gutter"
+        android:visibility="gone" app:srcCompat="@drawable/ic_add_24"/>
+    <LinearLayout android:id="@+id/despesas_rodape" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingHorizontal="@dimen/space_gutter" android:paddingBottom="@dimen/space_base"
+        android:background="@color/background" android:visibility="gone">
+        <TextView android:id="@+id/despesas_validacao" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:paddingVertical="@dimen/space_base"
+            android:textAppearance="@style/TextAppearance.GeruPreco.BodySm"
+            android:textColor="@color/despesas_erro" android:accessibilityLiveRegion="polite"
+            android:visibility="gone"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.button.MaterialButton android:id="@+id/despesas_primaria"
+                style="@style/Widget.GeruPreco.Button.Filled"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="@dimen/despesas_toque"/>
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/despesas_enviando" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="center"
+                android:indeterminate="true" android:visibility="gone"
+                android:contentDescription="@string/despesas_salvando"
+                app:indicatorSize="@dimen/despesas_spinner" app:indicatorColor="@color/on_primary_container"/>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

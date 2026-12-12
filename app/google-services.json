@@ -3,7 +3,7 @@
     "project_number": "47338777173",
     "firebase_url": "https://gerupreco-default-rtdb.firebaseio.com",
     "project_id": "gerupreco",
-    "storage_bucket": "gerupreco.appspot.com"
+    "storage_bucket": "gerupreco.firebasestorage.app"
   },
   "client": [
     {
@@ -15,7 +15,15 @@
       },
       "oauth_client": [
         {
-          "client_id": "47338777173-vctufic732hc39m4cmlqu715unp0t986.apps.googleusercontent.com",
+          "client_id": "47338777173-4g1jkkmh9d89c3ggns1ti1sqmqhceqn3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vacari.gerupreco",
+            "certificate_hash": "6e190254c277755cdbeac4abc0906d61dc56543f"
+          }
+        },
+        {
+          "client_id": "47338777173-veup390fk09aumnpa1jb2i1ohsjd4qf2.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -28,7 +36,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "47338777173-vctufic732hc39m4cmlqu715unp0t986.apps.googleusercontent.com",
+              "client_id": "47338777173-veup390fk09aumnpa1jb2i1ohsjd4qf2.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
