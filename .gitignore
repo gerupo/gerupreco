@@ -9,3 +9,5 @@
 .cxx
 local.properties
 /node_modules
+
+/functions-despesas/node_modules/

@@ -24,6 +24,7 @@ const admin = require("firebase-admin");
 
 const { run } = require("./src/run");
 const schedule = require("./src/schedule");
+const { iniciarAvisos } = require("./src/despesaAvisos");
 
 const PORT = Number(process.env.PORT || 3456);
 
@@ -197,6 +198,8 @@ function main() {
   db = admin.firestore();
   messaging = admin.messaging();
 
+  const avisos = iniciarAvisos(db, messaging, logger);
+
   server.listen(PORT, () => {
     logger.info(`Ouvindo em :${PORT}. GET /health para o estado.`);
 
@@ -215,6 +218,7 @@ function main() {
   for (const signal of ["SIGTERM", "SIGINT"]) {
     process.on(signal, () => {
       logger.info(`${signal} recebido; encerrando.`);
+      clearInterval(avisos);
       server.close(() => process.exit(0));
     });
   }

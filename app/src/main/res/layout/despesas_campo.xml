@@ -1,0 +1,4 @@
+<androidx.appcompat.widget.AppCompatEditText xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.GeruPreco.EditText.Filled" android:singleLine="true" android:background="@drawable/bg_despesas_campo"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="@dimen/despesas_toque" android:layout_marginBottom="@dimen/space_stack_gap"/>

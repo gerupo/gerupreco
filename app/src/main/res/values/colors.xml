@@ -73,4 +73,9 @@
     <color name="btn_positive">@color/primary</color>
     <color name="btn_negative">@color/primary</color>
 
+    <color name="despesas_aviso">#FFCB74</color>
+    <color name="despesas_sucesso">#8BE4AD</color>
+    <color name="despesas_erro">#FFB4AB</color>
+    <color name="despesas_google_texto">#1F1F1F</color>
+    <color name="despesas_google_ripple">#20000000</color>
 </resources>

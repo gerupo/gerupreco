@@ -210,4 +210,8 @@
     <!-- Um so lugar define o canal: o manifesto (canal padrao que o sistema usa
          ao desenhar com o app fechado) e o TrackingNotifier leem daqui. -->
     <string name="tracking_channel_id" translatable="false">price_alerts</string>
+    <string name="module_despesas">GeruSplit</string>
+    <string name="module_despesas_description">Divida a conta por consumo</string>
+    <string name="despesas_login_texto">Use sua conta Google para aparecer na lista de participantes.</string>
+    <string name="despesas_login_botao">Entrar com Google</string>
 </resources>

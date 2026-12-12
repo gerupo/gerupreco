@@ -43,4 +43,13 @@
          poster da Xbox e da capa de biblioteca da Steam. -->
     <dimen name="tracking_image_width">48dp</dimen>
     <dimen name="tracking_image_height">72dp</dimen>
+    <dimen name="despesas_altura_seletor">256dp</dimen>
+    <dimen name="despesas_avatar">36dp</dimen>
+    <dimen name="despesas_toque">48dp</dimen>
+    <dimen name="despesas_previa_cupom">232dp</dimen>
+    <dimen name="despesas_spinner">24dp</dimen>
+    <dimen name="despesas_skeleton">72dp</dimen>
+    <dimen name="despesas_google_icone">20dp</dimen>
+    <dimen name="despesas_google_texto">14sp</dimen>
+    <dimen name="despesas_borda_foco">2dp</dimen>
 </resources>

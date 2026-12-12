@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function google() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function eu() { return request.auth.uid; }
+    function grupo(id) {
+      return get(/databases/$(database)/documents/despesaGrupos/$(id)).data;
+    }
+    match /despesaPessoas/{id} {
+      allow read: if google();
+      allow create, update: if google() && eu() == id &&
+        request.resource.data.keys().hasOnly(['nome']) &&
+        request.resource.data.nome == request.auth.token.name;
+    }
+    match /despesaAparelhos/{id} {
+      allow create, update: if google() && request.resource.data.keys().hasOnly(['uid','token']) &&
+        request.resource.data.get('token', '') is string &&
+        request.resource.data.uid == eu();
+      allow delete: if google() && (!exists(/databases/$(database)/documents/despesaAparelhos/$(id)) || resource.data.uid == eu());
+    }
+    match /despesaAvisos/{id} {
+      allow create: if google() && request.resource.data.keys().hasOnly(['autor','conta','hora','evento']) &&
+        request.resource.data.autor == eu() && request.resource.data.hora == request.time &&
+        request.resource.data.get('evento', '') == getAfter(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)).data.ultimoEvento &&
+        (eu() == getAfter(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)).data.autor ||
+          eu() in getAfter(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)).data.participantes) &&
+        getAfter(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)).data.ultimoAviso == id &&
+        (!exists(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)) ||
+          get(/databases/$(database)/documents/despesaContas/$(request.resource.data.conta)).data.get('ultimoAviso', '') != id);
+    }
+    match /despesaGrupos/{id} {
+      allow read: if google() && eu() in resource.data.membros;
+      allow create: if google() && request.resource.data.autor == eu() &&
+        eu() in request.resource.data.membros &&
+        request.resource.data.membros.toSet() == request.resource.data.nomes.keys().toSet();
+      match /resumos/{conta} {
+        allow read: if google() && eu() in grupo(id).membros;
+      }
+    }
+    match /despesaContas/{id} {
+      function membro() {
+        return google() && (eu() == resource.data.autor || eu() in resource.data.participantes);
+      }
+      function registraEventos() {
+        let aviso = request.resource.data.ultimoAviso;
+        let evento = request.resource.data.ultimoEvento;
+        return aviso != resource.data.get('ultimoAviso', '') &&
+          evento != resource.data.get('ultimoEvento', '') &&
+          getAfter(/databases/$(database)/documents/despesaAvisos/$(aviso)).data.conta == id &&
+          getAfter(/databases/$(database)/documents/despesaAvisos/$(aviso)).data.hora == request.time &&
+          getAfter(/databases/$(database)/documents/despesaContas/$(id)/historico/$(evento)).data.hora == request.time;
+      }
+      allow read: if membro();
+      allow update: if membro() && !resource.data.fechada && registraEventos() &&
+        ((eu() == resource.data.autor &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['pagamentos','escolhas','fechada','consumo','ajustes','confirmacoes','ultimoAviso','ultimoEvento']) &&
+          (resource.data.get('versao', 1) == 1 ||
+            request.resource.data.pagamentos == resource.data.pagamentos)) ||
+         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['escolhas','confirmacoes','ultimoAviso','ultimoEvento']) &&
+          request.resource.data.escolhas.diff(resource.data.escolhas).affectedKeys().hasOnly([eu()]) &&
+          request.resource.data.get('confirmacoes', {}).diff(resource.data.get('confirmacoes', {})).affectedKeys().hasOnly([eu()])));
+      match /historico/{evento} {
+        function conta() { return get(/databases/$(database)/documents/despesaContas/$(id)).data; }
+        allow read: if google() && (eu() == conta().autor || eu() in conta().participantes);
+        allow create: if google() && (eu() == conta().autor || eu() in conta().participantes) &&
+          getAfter(/databases/$(database)/documents/despesaContas/$(id)).data.ultimoEvento == evento &&
+          conta().get('ultimoEvento', '') != evento &&
+          request.resource.data.autor == eu() && request.resource.data.hora == request.time &&
+          request.resource.data.keys().hasOnly(['autor','hora','detalhe','acao','mudancas']) &&
+          !conta().fechada;
+      }
+    }
+  }
+}

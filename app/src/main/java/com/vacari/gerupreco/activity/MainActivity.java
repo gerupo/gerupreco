@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
      * para abrir no navegador.
      */
     private String pendingUrl;
+    private String pendingDespesa;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
         if (savedInstanceState == null) {
             pendingBarCode = alertBarCode(getIntent());
             pendingUrl = alertExtra(getIntent(), TrackingNotifier.EXTRA_URL);
+            pendingDespesa = alertExtra(getIntent(), "despesa");
         }
 
         UpdateJob.initJobUpdate(this);
@@ -89,6 +91,7 @@ public class MainActivity extends AppCompatActivity {
 
         pendingBarCode = alertBarCode(intent);
         pendingUrl = alertExtra(intent, TrackingNotifier.EXTRA_URL);
+        pendingDespesa = alertExtra(intent, "despesa");
         if (trackingReady) {
             openPendingPrices();
         }
@@ -121,6 +124,13 @@ public class MainActivity extends AppCompatActivity {
      * notificacao abriria o app por uma porta lateral.
      */
     private void openPendingPrices() {
+        if (pendingDespesa != null) {
+            String id = pendingDespesa;
+            pendingDespesa = null;
+            startActivity(new Intent(this, com.vacari.gerupreco.activity.despesas.DespesasActivity.class)
+                    .putExtra("despesa", id));
+            return;
+        }
         if (pendingUrl != null) {
             openPendingUrl();
             return;
@@ -170,6 +180,9 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(MainActivity.this, LowestPriceProduct.class);
             startActivity(intent);
         });
+
+        findViewById(R.id.card_despesas).setOnClickListener(v -> startActivity(
+                new Intent(this, com.vacari.gerupreco.activity.despesas.DespesasActivity.class)));
 
         findViewById(R.id.card_tracking).setOnClickListener(v -> {
             Intent intent = new Intent(MainActivity.this, TrackingActivity.class);

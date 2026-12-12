@@ -1,0 +1,28 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /cupons/{autor}/{despesa}/{arquivo} {
+      function google() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+
+      function publicada() {
+        return firestore.exists(/databases/(default)/documents/despesaContas/$(despesa));
+      }
+
+      function podeLer() {
+        let conta = firestore.get(/databases/(default)/documents/despesaContas/$(despesa)).data;
+        return request.auth.uid in conta.participantes &&
+          conta.cupomImagem == 'cupons/' + autor + '/' + despesa + '/' + arquivo;
+      }
+
+      allow get: if google() && (publicada() ? podeLer() : request.auth.uid == autor);
+      allow create, update: if google() && request.auth.uid == autor && !publicada() &&
+        arquivo.matches('anexo-[0-9]+[.]jpg') && request.resource.size <= 4 * 1024 * 1024 &&
+        request.resource.contentType == 'image/jpeg';
+      allow delete: if google() && request.auth.uid == autor && (!publicada() ||
+        firestore.get(/databases/(default)/documents/despesaContas/$(despesa)).data.cupomImagem !=
+          'cupons/' + autor + '/' + despesa + '/' + arquivo);
+    }
+  }
+}

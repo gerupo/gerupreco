@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingVertical="@dimen/space_margin_x">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/despesas_login_texto"
+        android:textAppearance="@style/TextAppearance.GeruPreco.BodyMd" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/entrar_google"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_margin_x"
+        android:minHeight="@dimen/despesas_toque"
+        android:paddingHorizontal="@dimen/despesas_google_icone"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0"
+        android:text="@string/despesas_login_botao"
+        android:textAllCaps="false"
+        android:textColor="@color/despesas_google_texto"
+        android:textSize="@dimen/despesas_google_texto"
+        app:backgroundTint="@color/white"
+        app:cornerRadius="@dimen/radius_xl"
+        app:icon="@drawable/googleg_standard_color_18"
+        app:iconGravity="textStart"
+        app:iconPadding="@dimen/space_stack_gap"
+        app:iconSize="@dimen/despesas_google_icone"
+        app:iconTint="@null"
+        app:rippleColor="@color/despesas_google_ripple" />
+    <TextView
+        android:id="@+id/status_login"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_margin_x"
+        android:accessibilityLiveRegion="polite"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.GeruPreco.BodySm"
+        android:visibility="gone" />
+</LinearLayout>

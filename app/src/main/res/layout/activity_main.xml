@@ -165,6 +165,69 @@
 
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Despesas -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_despesas"
+                style="@style/Widget.GeruPreco.Card.Module"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_stack_gap">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="@dimen/space_container_padding">
+
+                    <ImageView
+                        android:layout_width="@dimen/module_icon_size_compact"
+                        android:layout_height="@dimen/module_icon_size_compact"
+                        android:background="@drawable/bg_module_icon"
+                        android:contentDescription="@string/module_despesas"
+                        android:elevation="10dp"
+                        android:outlineAmbientShadowColor="@color/primary_container"
+                        android:outlineProvider="background"
+                        android:outlineSpotShadowColor="@color/primary_container"
+                        android:padding="14dp"
+                        android:src="@drawable/ic_payments_24"
+                        app:tint="@color/on_primary_container" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_gutter"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/module_despesas"
+                            android:textAppearance="@style/TextAppearance.GeruPreco.TitleMd" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/module_despesas_description"
+                            android:textAppearance="@style/TextAppearance.GeruPreco.BodySm" />
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="@dimen/space_base"
+                        android:contentDescription="@string/module_despesas"
+                        android:src="@drawable/ic_chevron_right_24"
+                        app:tint="@color/secondary" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- GeruRegra -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_gerometro"
